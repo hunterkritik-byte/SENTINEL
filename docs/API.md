@@ -54,3 +54,9 @@ OIDC sessions are intentionally restricted to `GET /api/v1/session` until all pr
 
 - GET /api/v1/audit/verify checks the sequential SHA-256 chain and database head.
 - Authenticated API requests append chained records in PostgreSQL. Ordinary UPDATE/DELETE operations are rejected by a database trigger. This is tamper-evident, not immutable against a PostgreSQL superuser or infrastructure administrator; production requires externally signed/checkpointed heads and off-host retention.
+
+## Notification outbox
+
+- POST /api/v1/notifications accepts organization_id, one of the supported event types (finding.created, finding.reviewed, validation.completed, remediation.updated, system.alert), and a JSON payload up to 8 KiB.
+- The caller must be an active org_admin or security_analyst member of that organization.
+- The API queues the event; it does not deliver synchronously. The sentinel-notifier worker dispatches only through enabled Slack or GitHub integrations and records retries.
