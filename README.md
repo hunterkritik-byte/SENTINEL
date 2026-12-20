@@ -30,6 +30,7 @@ SENTINEL is an AI-assisted security research platform being developed for author
 - [AI provider configuration](docs/AI_PROVIDERS.md)
 - [Enterprise capabilities](docs/ENTERPRISE.md)
 - [Specialist agents](agents/README.md)
+- [Recursive self-improvement](recursive-self-improvement.md)
 
 ## Vision
 
@@ -78,11 +79,14 @@ The current MVP foundation includes:
 
 ### Limitations
 
-The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform now includes a bounded multi-provider AI analysis gateway, structured-output validation, PostgreSQL token/cost accounting, report templates, disclosure review records, a Next.js dashboard starter, organization/membership schema foundations, remediation tracking, metrics, and bounded audit export. It still lacks production SSO/MFA, verified per-user identity lifecycle, enforced organization/project membership isolation, per-user encrypted provider-key vaults, external notification delivery, immutable audit trails, and managed backup automation.
+The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform now includes a bounded multi-provider AI analysis gateway, structured-output validation, PostgreSQL token/cost accounting, report templates, disclosure review records, a Next.js dashboard starter, organization/membership schema foundations, remediation tracking, metrics, and bounded audit export. It still lacks production SSO/MFA, verified per-user identity lifecycle, enforced organization/project membership isolation, per-user encrypted provider-key vaults, external notification delivery, immutable audit trails, and managed backup automation. These are tracked as gated enterprise workstreams in [recursive-self-improvement.md](recursive-self-improvement.md).
 
 It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
 ## Technology stack
+
+The architectural ownership rule is strict: Go is the only security-policy and tool-authorization authority; PostgreSQL is the system of record; TypeScript/Next.js is the experience layer; Python is restricted to offline analysis and supporting utilities. See [recursive-self-improvement.md](recursive-self-improvement.md) for the improvement loop and enterprise delivery gates.
+
 
 - **Go:** API, CLI, workers, orchestration, and deterministic detection logic.
 - **PostgreSQL:** durable relational storage, SQL migrations, and PL/pgSQL for future database-side invariants where justified.
