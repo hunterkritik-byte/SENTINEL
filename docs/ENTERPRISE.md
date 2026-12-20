@@ -108,3 +108,19 @@ The standalone `mobile/` workspace contains an Expo/React Native iOS/Android sta
 - Provider administration UI, destination verification UI, and end-to-end delivery tests.
 - Externally anchored audit checkpoints and managed off-site backup scheduling.
 - Native mobile OIDC and release hardening.
+
+## Identity and tenant authorization hardening
+
+The branch now includes provider-attested MFA checks for web and native OIDC sessions. MFA is required by default; configure `SENTINEL_OIDC_MFA_ACR` to pin an exact assurance context, or leave it empty to accept an explicit provider AMR value of `mfa`, `otp`, `hwk`, or `swk`. A password-only `pwd` claim is not sufficient. The IdP must actually enforce MFA and issue the configured assurance claim; the application cannot create MFA assurance itself.
+
+SCIM provisioning is available under `/scim/v2/Users` and `/scim/v2/Groups`, protected by a dedicated `SENTINEL_SCIM_BEARER_TOKEN`. Provisioned users are bound to the configured OIDC issuer and IdP subject; SCIM group membership maps to organization roles. The current SCIM implementation is a bounded provisioning subset (user create/active update and group create/full membership replacement), not yet a complete SCIM 2.0 implementation with filtering, pagination, all PATCH operations, discovery schemas, or bulk operations. SCIM should be tested against the intended identity provider before production certification.
+
+Projects are explicitly mapped to organizations and have per-user `project_admin`, `security_analyst`, or `viewer` memberships. Organization administrators can access projects in their organization; other members need an active project membership. OIDC project lists, assets, findings, events, detections, fixtures, remediation records and artifact routes are scoped through the selected organization/project. Project membership administration is exposed under `/api/v1/projects/{project}/members`. Existing projects need an explicit `project_organizations` mapping and project membership bootstrap before OIDC users can access them. Multi-organization selection at login is not implemented; the current OIDC flow selects the first active organization membership.
+
+Native mobile uses Authorization Code + PKCE with a public OIDC client. Configure `SENTINEL_OIDC_MOBILE_CLIENT_ID` and register the `sentinel://oauthredirect` callback at the identity provider. The API validates the ID token, one-time state/nonce, issuer, audience, signature, expiry, verified email and MFA assurance. The returned opaque SENTINEL session token is stored in iOS Keychain / Android Keystore via Expo SecureStore. Do not embed an OIDC client secret in the native app.
+
+## External audit anchoring and automated recovery
+
+The API exposes an administrator-only audit chain head at `GET /api/v1/audit/head`. The scheduled `.github/workflows/audit-anchor.yml` workflow signs the sequence/hash pair with an Ed25519 private key and uploads the signed checkpoint to S3 using short-lived AWS credentials. Configure the AWS role, region, bucket, API URL, admin token and signing key secrets/variables. The S3 bucket must have versioning and Object Lock default retention configured separately; without WORM retention, an account administrator could still replace stored objects.
+
+The scheduled `.github/workflows/backup.yml` workflow runs on a dedicated `sentinel-backup` self-hosted runner with PostgreSQL network access and a read-only evidence mount. It creates age-encrypted PostgreSQL/evidence archives, verifies them, and uploads them to S3 with KMS server-side encryption. The manual `.github/workflows/restore-drill.yml` downloads a selected backup and restores only to the separately configured disposable restore database/evidence directory. Configure the runner label, AWS OIDC role, S3 bucket, age recipient/identity and database URLs before enabling these workflows. Bucket lifecycle and Object Lock retention must be configured outside GitHub Actions.
