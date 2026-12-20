@@ -54,6 +54,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 		var p auth.Principal
 		authenticated := false
 		usingBearer := false
+		usingOIDC := false
 		raw := strings.TrimSpace(r.Header.Get("Authorization"))
 		if strings.HasPrefix(raw, "Bearer ") {
 			usingBearer = true
@@ -64,6 +65,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			}
 		} else {
 			p, authenticated = oidcSessionPrincipal(r.Context(), s, r)
+			usingOIDC = authenticated
 		}
 		if !authenticated {
 			write(w, http.StatusUnauthorized, map[string]string{"error": "valid API token or OIDC session required"})
@@ -71,6 +73,10 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 		}
 		if !usingBearer && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && !sameOriginRequest(r) {
 			write(w, http.StatusForbidden, map[string]string{"error": "same-origin request required for cookie-authenticated mutations"})
+			return
+		}
+		if usingOIDC && r.URL.Path != "/api/v1/session" {
+			write(w, http.StatusForbidden, map[string]string{"error": "OIDC session access is limited until organization-scoped project and asset authorization is enabled"})
 			return
 		}
 		if !auth.Allows(p.Role, r.Method, r.URL.Path) {
