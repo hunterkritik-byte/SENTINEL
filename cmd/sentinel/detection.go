@@ -50,8 +50,8 @@ func eventIngestHandler(s *Store) http.HandlerFunc {
 		}
 		metadata,err:=json.Marshal(in.Metadata); if err!=nil { write(w,400,map[string]string{"error":"invalid metadata"}); return }
 		_,err=s.db.Exec(r.Context(),`INSERT INTO security_events(id,project_id,asset_id,source,event_type,actor_key,resource_key,occurred_at,metadata,evidence_id)
-			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,NULLIF($10,''))`,in.ID,in.ProjectID,in.AssetID,in.Source,in.Type,in.Actor,in.Resource,in.OccurredAt,metadata,in.EvidenceID)
-		if err!=nil { if isUnique(err) { write(w,409,map[string]string{"error":"event id already exists"}); return }; if isForeignKey(err) { write(w,404,map[string]string{"error":"project, asset or evidence not found"}); return }; serverError(w,err); return }
+			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,NULLIF($10,'')) ON CONFLICT DO NOTHING`,in.ID,in.ProjectID,in.AssetID,in.Source,in.Type,in.Actor,in.Resource,in.OccurredAt,metadata,in.EvidenceID)
+		if err!=nil { if isForeignKey(err) { write(w,404,map[string]string{"error":"project, asset or evidence not found"}); return }; serverError(w,err); return }
 		findings,err:=correlateProjectEvents(r,s,in.ProjectID,in.AssetID)
 		if err!=nil { serverError(w,err); return }
 		write(w,http.StatusAccepted,map[string]any{"event_id":in.ID,"status":"stored","generated_findings":findings,"notice":"Detections are advisory anomaly signals and require human review."})
