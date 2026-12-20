@@ -3,6 +3,7 @@ package main
 import (
  "crypto/subtle"
  "encoding/base64"
+ "encoding/json"
  "net/http"
  "os"
  "strings"
@@ -37,11 +38,11 @@ func authorizationHandler(s *Store) http.HandlerFunc {
 func jobHandler(s *Store) http.HandlerFunc {
  return func(w http.ResponseWriter,r *http.Request) {
   if !requireApprovalToken(w,r){return}
-  var in struct { ID string `json:"id"`; ProjectID string `json:"project_id"`; AssetID string `json:"asset_id"`; AuthorizationID string `json:"authorization_id"`; Kind string `json:"kind"`; RequestedBy string `json:"requested_by"` }
+  var in struct { ID string `json:"id"`; ProjectID string `json:"project_id"`; AssetID string `json:"asset_id"`; AuthorizationID string `json:"authorization_id"`; Kind string `json:"kind"`; RequestedBy string `json:"requested_by"`; EvidenceID string `json:"evidence_id"` }
   if !decode(w,r,&in){return}
   in.ID=clean(in.ID);in.ProjectID=clean(in.ProjectID);in.AssetID=clean(in.AssetID);in.AuthorizationID=clean(in.AuthorizationID);in.RequestedBy=clean(in.RequestedBy)
-  if in.ID==""||in.ProjectID==""||in.AssetID==""||in.AuthorizationID==""||in.RequestedBy==""||(in.Kind!="metadata_review"&&in.Kind!="evidence_integrity"){write(w,400,map[string]string{"error":"required fields missing or unsupported job kind"});return}
-  tag,err:=s.db.Exec(r.Context(),"INSERT INTO jobs(id,project_id,asset_id,authorization_id,kind,requested_by) SELECT $1,$2,$3,$4,$5,$6 WHERE EXISTS (SELECT 1 FROM authorizations a WHERE a.id=$4 AND a.project_id=$2 AND a.asset_id=$3 AND a.revoked_at IS NULL AND a.expires_at>now())",in.ID,in.ProjectID,in.AssetID,in.AuthorizationID,in.Kind,in.RequestedBy)
+  if in.ID==""||in.ProjectID==""||in.AssetID==""||in.AuthorizationID==""||in.RequestedBy==""||(in.Kind!="evidence_integrity"||clean(in.EvidenceID)==""){write(w,400,map[string]string{"error":"required fields missing or unsupported job kind"});return}
+  tag,err:=s.db.Exec(r.Context(),"INSERT INTO jobs(id,project_id,asset_id,authorization_id,kind,requested_by,payload) SELECT $1,$2,$3,$4,$5,$6,$7::jsonb WHERE EXISTS (SELECT 1 FROM authorizations a WHERE a.id=$4 AND a.project_id=$2 AND a.asset_id=$3 AND a.revoked_at IS NULL AND a.expires_at>now())",in.ID,in.ProjectID,in.AssetID,in.AuthorizationID,in.Kind,in.RequestedBy, mustJSON(map[string]string{"evidence_id":clean(in.EvidenceID)}))
   if err!=nil{if isUnique(err){write(w,409,map[string]string{"error":"job id already exists"});return};serverError(w,err);return}
   if tag.RowsAffected()==0{write(w,403,map[string]string{"error":"no current authorization matches exact project and asset"});return}
   write(w,202,map[string]string{"id":in.ID,"status":"pending","note":"A human reviewer must approve this job before a worker can claim it."})
@@ -78,3 +79,5 @@ func evidenceUploadHandler(s *Store) http.HandlerFunc {
   write(w,201,map[string]any{"id":clean(in.ID),"sha256":obj.SHA256,"size_bytes":obj.Size,"media_type":media})
  }
 }
+
+func mustJSON(v any) string { b,err:=json.Marshal(v); if err!=nil { panic(err) }; return string(b) }
