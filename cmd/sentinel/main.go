@@ -49,6 +49,8 @@ func main(){
 func newHandler(s *Store)http.Handler{
  mux:=http.NewServeMux()
  mux.HandleFunc("GET /auth/oidc/login", oidcLoginHandler(s))
+ mux.HandleFunc("GET /auth/oidc/mobile/challenge", mobileOIDCChallengeHandler(s))
+ mux.HandleFunc("POST /auth/oidc/mobile/session", mobileOIDCSessionHandler(s))
  mux.HandleFunc("GET /auth/oidc/callback", oidcCallbackHandler(s))
  mux.HandleFunc("POST /auth/logout", oidcLogoutHandler(s))
  mux.HandleFunc("/scim/v2/", scimHandler(s))
