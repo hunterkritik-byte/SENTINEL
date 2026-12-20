@@ -31,3 +31,19 @@ docker run --rm -v sentinel-evidence:/evidence:ro -v "$PWD:/backup" alpine tar -
 ```
 
 Restore only into a stopped, isolated environment after verifying the backup. Restore the database first, then evidence files, and verify evidence SHA-256 values. Test restores regularly. These commands are local-development guidance, not a managed backup service; production requires encrypted off-site backups, retention controls, recovery-point/recovery-time objectives, and restore drills.
+
+
+## Enterprise delivery workstreams
+
+The target architecture has one security authority: Go. PostgreSQL is the system of record. Next.js is a client experience, not an authorization layer. Python is for offline analysis and fixture/evaluation utilities only.
+
+The six workstreams are sequenced and gated in [recursive-self-improvement.md](../recursive-self-improvement.md):
+
+1. Verified OIDC/SSO identity and enforced organization/project isolation.
+2. Envelope-encrypted per-user AI provider credentials backed by a managed KMS.
+3. Real notification adapters backed by the existing outbox, with destination verification and idempotent delivery.
+4. Complete Next.js remediation and report workflows.
+5. Tamper-evident audit checkpoints plus encrypted, tested database/evidence backups.
+6. Isolated Go-managed specialist runtime, initially read-only and fixture-backed.
+
+These are target requirements, not claims that production implementations already exist. Do not deploy the prototype as a multi-tenant service until identity and tenant-isolation tests pass.
