@@ -659,4 +659,4 @@ The first explainable detection milestone stores telemetry, baselines, and findi
 A provider-neutral OIDC Authorization Code + PKCE login flow is available on branch `feat/e1-generic-oidc`. It validates signed ID tokens and maps verified issuer/subject identities to existing PostgreSQL organization memberships. See [Enterprise implementation status](docs/ENTERPRISE.md) and [OIDC API endpoints](docs/API.md). This is not yet a production multi-tenant release: complete project/asset isolation and cross-tenant tests are still required.
 
 
-**Fail-closed note:** OIDC sessions are currently limited to `GET /api/v1/session`. Go denies OIDC access to project data until organization-scoped authorization is complete. Existing bearer-token compatibility remains separate.
+**Fail-closed note:** OIDC sessions are currently limited to `GET /api/v1/session` and the caller's own `/api/v1/keys` vault endpoints. Go denies OIDC access to project data until organization-scoped authorization is complete; personal key-vault endpoints remain available. Existing bearer-token compatibility remains separate.
