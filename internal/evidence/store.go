@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-const MaxBytes = 10 << 20
+const MaxBytes = 512 << 10
 
 type Object struct {
 	SHA256 string
