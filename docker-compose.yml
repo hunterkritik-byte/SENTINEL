@@ -36,6 +36,9 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
 
   sentinel-worker:
     build: .
@@ -58,6 +61,9 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    mem_limit: 256m
+    cpus: 0.50
+    pids_limit: 64
 
 volumes:
   sentinel-postgres:
