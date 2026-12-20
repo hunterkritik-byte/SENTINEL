@@ -58,7 +58,7 @@ The current MVP foundation includes:
 
 ### Limitations
 
-The API persists projects, assets, and findings in PostgreSQL. The dashboard and policy-only chat are intentionally minimal. It still does not provide authentication, user-level authorization, tenant isolation, background workers, real scanner execution, an LLM provider integration, report delivery, or production-grade audit logging.
+The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. Protected approval and evidence endpoints use a shared local development token, not production identity. The platform still lacks real user authentication, RBAC, tenant isolation, encrypted evidence storage, production audit trails, active assessment adapters, and an LLM provider integration.
 
 It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
@@ -136,10 +136,10 @@ The platform defaults to **no active testing** until a valid authorization recor
 ~~~bash
 git clone https://github.com/hunterkritik-byte/SENTINEL.git
 cd SENTINEL
-go run ./cmd/sentinel
+docker compose up --build
 ~~~
 
-The API listens on port 8080 by default.
+The API listens on localhost port 8080. The Compose stack starts PostgreSQL, the API, and the isolated evidence worker.
 
 ~~~bash
 curl http://localhost:8080/healthz
@@ -272,9 +272,9 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 
 ### Milestone 2 — Authorization and audit
 - [ ] Organization and team model.
-- [ ] Authorization records with expiry and revocation.
+- [x] Authorization records with expiry and exact asset binding (revocation endpoint remains planned).
 - [ ] Explicit asset scope and exclusions.
-- [ ] Assessment approval workflow.
+- [x] Separate pending job and approval state (shared-token prototype only).
 - [ ] Append-only audit events.
 - [ ] Emergency stop controls.
 
@@ -284,10 +284,10 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 - [ ] Source repository analysis.
 - [ ] Dependency and secret analysis.
 - [ ] Configuration and infrastructure review.
-- [ ] Isolated worker execution.
+- [x] Separate metadata-only worker process for evidence integrity.
 
 ### Milestone 4 — Evidence and validation
-- [ ] Evidence metadata and hashing.
+- [x] Evidence metadata and SHA-256 content-addressed storage (local prototype).
 - [ ] Duplicate correlation.
 - [ ] Safe test fixture support.
 - [ ] Validation review workflow.
