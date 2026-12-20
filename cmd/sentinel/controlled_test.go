@@ -19,7 +19,7 @@ func TestAuthorizationApprovalEvidenceWorkerFlow(t *testing.T) {
  suffix:=fmt.Sprint(time.Now().UnixNano())
  project:="flow-project-"+suffix;asset:="flow-asset-"+suffix;auth:="flow-auth-"+suffix;evidenceID:="flow-evidence-"+suffix;jobID:="flow-job-"+suffix
  _,err=store.db.Exec(ctx,"INSERT INTO projects(id,name,owner) VALUES($1,$2,$3)",project,"flow test","test");if err!=nil{t.Fatal(err)}
- _,err=store.db.Exec(ctx,"INSERT INTO assets(id,project_id,kind,value,authorization) VALUES($1,$2,'application','local-fixture','test-scope')",asset,project);if err!=nil{t.Fatal(err)}
+ _,err=store.db.Exec(ctx,"INSERT INTO assets(id,project_id,kind,value,"authorization") VALUES($1,$2,'application','local-fixture','test-scope')",asset,project);if err!=nil{t.Fatal(err)}
  t.Setenv("SENTINEL_APPROVAL_TOKEN","test-approval-secret")
  t.Setenv("SENTINEL_EVIDENCE_DIR",t.TempDir())
  h:=newHandler(store)
@@ -38,10 +38,10 @@ func TestAuthorizationApprovalEvidenceWorkerFlow(t *testing.T) {
  if status!="completed"{t.Fatalf("job status=%q",status)}
 }
 
-func TestApprovalRoutesFailClosedWithoutToken(t *testing.T) {
+func TestApprovalRoutesRequireAuthenticationBeforeApprovalToken(t *testing.T) {
  url:=os.Getenv("DATABASE_URL");if url==""{t.Skip("DATABASE_URL not set")}
  ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
  store,err:=newStore(ctx,url);if err!=nil{t.Fatal(err)};defer store.db.Close()
  t.Setenv("SENTINEL_APPROVAL_TOKEN","")
- if got:=apiRequest(t,newHandler(store),http.MethodPost,"/api/v1/jobs",`{}`).Code;got!=http.StatusForbidden{t.Fatalf("missing token status=%d",got)}
+ if got:=apiRequest(t,newHandler(store),http.MethodPost,"/api/v1/jobs",`{}`).Code;got!=http.StatusUnauthorized{t.Fatalf("missing authentication status=%d",got)}
 }
