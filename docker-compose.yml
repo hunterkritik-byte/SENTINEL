@@ -90,6 +90,29 @@ services:
     cpus: 0.50
     pids_limit: 64
 
+  sentinel-next-web:
+    build:
+      context: ./apps/web
+    depends_on:
+      sentinel-api:
+        condition: service_started
+    environment:
+      SENTINEL_API_INTERNAL_URL: http://sentinel-api:8080
+      NODE_ENV: production
+    ports:
+      - "127.0.0.1:3001:3000"
+    networks: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    cpus: 0.75
+    pids_limit: 96
+
   sentinel-worker:
     build: .
     entrypoint: ["/sentinel-worker"]
