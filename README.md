@@ -16,7 +16,7 @@ SENTINEL is an AI-assisted security research platform being developed for author
 - [Quick start](#quick-start)
 - [API reference](#api-reference)
 - [Tool integrations](#tool-integrations)
-- [AI strategy](#ai-strategy)
+- [AI strategy](#ai-strategy)\n- [Multi-agent security intelligence](#multi-agent-security-intelligence)
 - [Finding lifecycle](#finding-lifecycle)
 - [Evidence and disclosure](#evidence-and-disclosure)
 - [Roadmap](#roadmap)
@@ -177,7 +177,7 @@ The current prototype exposes a small JSON API backed by PostgreSQL. It is unaut
 | POST | /api/v1/projects | Create a project |
 | GET | /api/v1/assets | List assets |
 | POST | /api/v1/assets | Register an asset |
-| GET | /api/v1/findings | List findings |\n| POST | /api/v1/agent/chat | Server-side policy guidance (no model call) |
+| GET | /api/v1/findings | List findings |\n| POST | /api/v1/agent/chat | Server-side policy guidance (no model call) |\n| POST | /api/v1/agent/plan | Authorization-scoped, non-executing multi-agent plan |
 | POST | /api/v1/findings | Create a finding |
 
 Create a project:
@@ -224,7 +224,7 @@ The planned tool manager will provide a controlled integration lifecycle. Each a
 
 The installer should verify provenance and integrity before installation. Updates should be version-pinned and reviewable. Tools should run in isolated workers with restricted filesystem, network, CPU, memory, and execution time.
 
-The initial catalogue will focus on defensive code analysis, dependency intelligence, secret detection, configuration review, and API schema validation. Installing a tool does not authorize running it against an external target.
+The initial catalogue includes defensive source and dependency analysis, secret detection, configuration review, control-plane review, identity and key review, attack-path correlation, application-protection review, and behavioral telemetry analysis. Installing a tool does not authorize running it against an external target.
 
 ## AI strategy
 
