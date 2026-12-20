@@ -19,7 +19,10 @@ if (apiOrigin.username || apiOrigin.password || apiOrigin.search || apiOrigin.ha
   throw new Error("SENTINEL_API_URL must not contain credentials, query parameters, or fragments");
 }
 
-async function apiGet(path: string): Promise<string> {
+const readOnlyTools = new Set(["sentinel_list_projects", "sentinel_list_findings", "sentinel_list_detections", "sentinel_event_timeline"]);
+
+async function apiGet(toolId: string, path: string): Promise<string> {
+  if (!readOnlyTools.has(toolId)) throw new Error("Tool is not approved by the SENTINEL MCP guard");
   // Paths are authored by this server. Tool input is never interpreted as a URL.
   if (!path.startsWith("/api/v1/") || path.includes("..") || path.includes("\\") || path.startsWith("//")) {
     throw new Error("Blocked API path");
@@ -48,18 +51,18 @@ const server = new McpServer({
 });
 
 server.tool("sentinel_list_projects", "List projects visible to the configured SENTINEL API token. Read-only.", {}, async () => {
-  return result(await apiGet("/api/v1/projects"));
+  return result(await apiGet("sentinel_list_projects", "/api/v1/projects"));
 });
 
 server.tool("sentinel_list_findings", "List findings visible to the configured SENTINEL API token. Read-only.", {}, async () => {
-  return result(await apiGet("/api/v1/findings"));
+  return result(await apiGet("sentinel_list_findings", "/api/v1/findings"));
 });
 
 server.tool(
   "sentinel_list_detections",
   "List explainable detection findings for one SENTINEL project. Read-only; does not trigger scans or response actions.",
   { project_id: z.string().min(1).max(128) },
-  async ({ project_id }) => result(await apiGet(`/api/v1/detections?project_id=${encodeURIComponent(project_id)}`)),
+  async ({ project_id }) => result(await apiGet("sentinel_list_detections", `/api/v1/detections?project_id=${encodeURIComponent(project_id)}`)),
 );
 
 server.tool(
@@ -69,7 +72,7 @@ server.tool(
   async ({ project_id, asset_id }) => {
     const query = new URLSearchParams({ project_id, limit: "100" });
     if (asset_id) query.set("asset_id", asset_id);
-    return result(await apiGet(`/api/v1/events?${query.toString()}`));
+    return result(await apiGet("sentinel_event_timeline", `/api/v1/events?${query.toString()}`));
   },
 );
 
