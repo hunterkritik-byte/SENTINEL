@@ -17,5 +17,6 @@ COPY --from=build /out/sentinelctl /sentinelctl
 COPY --from=build /out/sentinel-notifier /sentinel-notifier
 COPY --from=build --chown=65532:65532 /out/evidence /var/lib/sentinel/evidence
 USER nonroot:nonroot
+# Distroless runtime intentionally contains no shell or HTTP client for an in-image healthcheck.
 EXPOSE 8080
 ENTRYPOINT ["/sentinel"]
