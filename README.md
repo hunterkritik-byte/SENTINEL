@@ -63,6 +63,16 @@ The API persists projects, assets, and findings in PostgreSQL. A separate worker
 
 It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
+## Technology stack
+
+- **Go:** API, CLI, workers, orchestration, and deterministic detection logic.
+- **PostgreSQL:** durable relational storage, SQL migrations, and PL/pgSQL for future database-side invariants where justified.
+- **TypeScript / JavaScript:** React web dashboard and the MCP server.
+- **Shell / PowerShell:** local automation, developer scripts, and packaging.
+- **Python:** offline analysis, fixture generation, data conversion, and supporting research utilities.
+
+Use the language native to each component; avoid duplicating security policy across runtimes. All tools must pass the central governance requirements documented in `docs/TOOL_GOVERNANCE.md`.
+
 ## Architecture
 
 ~~~text
@@ -129,8 +139,9 @@ The platform defaults to **no active testing** until a valid authorization recor
 
 ### Requirements
 - Go 1.23 or later.
+- Node.js 22 and npm (web dashboard and MCP server development).
 - Git.
-- Docker Engine and Docker Compose (optional).
+- Docker Engine and Docker Compose.
 
 ### Run locally
 
@@ -140,9 +151,9 @@ cd SENTINEL
 docker compose up --build
 ~~~
 
-The API listens on localhost port 8080. The Compose stack starts PostgreSQL, the API, and the isolated evidence worker.
+The API listens on `127.0.0.1:8080` and the responsive web dashboard is available at `http://127.0.0.1:3000`. Compose starts PostgreSQL, the API, the web UI, and the isolated evidence worker. The web UI proxies API requests through its same-origin Nginx service.
 
-Before using API routes, copy `.env.example` to `.env` and replace the sample values for `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, `SENTINEL_VIEWER_TOKEN`, and `SENTINEL_APPROVAL_TOKEN` with four different long random secrets. Restart the stack after changing tokens. API calls use `Authorization: Bearer YOUR_ROLE_TOKEN`; protected approval operations also require `X-Sentinel-Approval`.
+Before starting the stack, run `cp .env.example .env` and set `POSTGRES_PASSWORD`, `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, `SENTINEL_VIEWER_TOKEN`, and `SENTINEL_APPROVAL_TOKEN` to different strong random values. The API tokens must be distinct. Restart the stack after changing tokens. Restart the stack after changing tokens. API calls use `Authorization: Bearer YOUR_ROLE_TOKEN`; protected approval operations also require `X-Sentinel-Approval`.
 
 ~~~bash
 curl http://localhost:8080/healthz
@@ -229,7 +240,7 @@ Allowed states are potential, reproduced, and validated. The prototype accepts a
 
 ## Tool integrations
 
-The planned tool manager will provide a controlled integration lifecycle. Each adapter should declare its stable identifier and version, publisher, source repository, release checksum or signature, supported platforms, required permissions, network needs, input/output schema, resource limits, license, update policy, and health check.
+The tool manager is governed by [Tool Governance](docs/TOOL_GOVERNANCE.md). The initial MCP server is read-only and exposes a fixed set of project, finding, detection, and event-timeline tools. It does not expose generic HTTP, SQL, shell, scanner, or command-execution tools. Each adapter should declare its stable identifier and version, publisher, source repository, release checksum or signature, supported platforms, required permissions, network needs, input/output schema, resource limits, license, update policy, and health check.
 
 The installer should verify provenance and integrity before installation. Updates should be version-pinned and reviewable. Tools should run in isolated workers with restricted filesystem, network, CPU, memory, and execution time.
 
@@ -289,6 +300,7 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 
 ### Milestone 3 — Analysis integrations
 - [ ] Versioned tool adapter interface.
+- [x] Fixed-scope, read-only MCP adapter (initial integration).
 - [ ] Tool provenance and integrity verification.
 - [ ] Source repository analysis.
 - [ ] Dependency and secret analysis.
@@ -312,7 +324,10 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 - [ ] Human-approved disclosure workflow.
 
 ### Milestone 6 — Enterprise experience
-- [ ] Next.js dashboard.
+- [x] Responsive React + TypeScript dashboard with a mobile-friendly layout.
+- [x] Read-only MCP server with fixed SENTINEL API tools.
+- [x] Tool execution guard and tool governance documentation.
+- [ ] Native iOS/Android application.
 - [ ] SSO and organization roles.
 - [ ] Notifications and integrations.
 - [ ] Remediation tracking.
@@ -339,7 +354,7 @@ go vet ./...
 go build ./cmd/sentinel
 ```
 
-GitHub Actions provisions a fresh PostgreSQL 16 service container for each CI job, runs the same integration tests against that disposable database, then tears the service down when the job ends. CI also formats the Go files before testing, so formatting drift no longer fails the job at the old `gofmt -l` check.
+GitHub Actions provisions a fresh PostgreSQL 16 service container for each CI job, runs the same integration tests against that disposable database, then tears the service down when the job ends. CI formats Go files before testing, then runs Go race tests, vet, and builds. It also type-checks and builds the TypeScript dashboard and MCP server.
 
 Planned layout:
 
@@ -365,7 +380,7 @@ SENTINEL/
 └── README.md
 ~~~
 
-Directories shown as future locations may not exist yet.
+The `web/`, `mcp/`, `wordlists/`, and documentation directories now contain initial implementations. Other directories shown as future locations may not exist yet.
 
 Engineering expectations:
 - Keep packages small and focused.
