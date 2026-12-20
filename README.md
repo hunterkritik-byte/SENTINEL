@@ -43,12 +43,13 @@ SENTINEL is intended for product security teams, application security engineers,
 
 ## Current implementation
 
-The initial repository foundation includes:
-- Go HTTP API using the standard library.
+The current MVP foundation includes:
+- Go HTTP API using the standard library and PostgreSQL via pgx.
 - Health endpoint.
-- Basic project creation and listing.
-- Asset registration associated with a project and authorization reference.
-- Finding creation and listing.
+- PostgreSQL-backed project creation and listing.
+- PostgreSQL-backed asset registration associated with a project and authorization reference.
+- PostgreSQL-backed finding creation and listing.
+- Embedded initial SQL migration (`migrations/001_init.sql`) applied at startup.
 - Finding states: potential, reproduced, and validated.
 - JSON request-size limits and rejection of unknown JSON fields.
 - Basic response security headers.
@@ -57,9 +58,9 @@ The initial repository foundation includes:
 
 ### Limitations
 
-The prototype stores data in memory, so data disappears on restart. It does not yet provide authentication, user-level authorization, persistent storage, a frontend, background workers, real scanner execution, AI integration, report delivery, or production-grade audit logging.
+The API now persists projects, assets, and findings in PostgreSQL. It still does not provide authentication, user-level authorization, tenant isolation, a frontend, background workers, real scanner execution, AI integration, report delivery, or production-grade audit logging.
 
-It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, persistence, tenant isolation, and operational safeguards exist.
+It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
 ## Architecture
 
@@ -310,6 +311,26 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 - [ ] Deployment and backup guidance.
 
 ## Development
+
+### PostgreSQL-backed local development
+
+Copy `.env.example` to `.env` if you want to keep the connection string handy. Start the API and database together:
+
+```bash
+docker compose up --build
+```
+
+The local database is persisted in the `sentinel-postgres` Docker volume. The API applies the embedded initial schema migration at startup. To run the Go test suite against a PostgreSQL instance, set `DATABASE_URL` and run:
+
+```bash
+go mod tidy
+gofmt -w cmd/sentinel/*.go
+go test -race -cover ./...
+go vet ./...
+go build ./cmd/sentinel
+```
+
+GitHub Actions provisions a fresh PostgreSQL 16 service container for each CI job, runs the same integration tests against that disposable database, then tears the service down when the job ends. CI also formats the Go files before testing, so formatting drift no longer fails the job at the old `gofmt -l` check.
 
 Planned layout:
 
