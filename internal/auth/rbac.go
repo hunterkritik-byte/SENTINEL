@@ -18,6 +18,8 @@ const (
 type Principal struct {
 	Subject string
 	Role Role
+	OrganizationID string
+	MFAVerified bool
 }
 
 func HashToken(token string) string {
