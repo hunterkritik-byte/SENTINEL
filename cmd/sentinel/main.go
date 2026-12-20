@@ -82,7 +82,7 @@ func newHandler(s *Store)http.Handler{
   if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"project id already exists"});return};if err!=nil{serverError(w,err);return}; principal:=principalFromContext(r.Context());if principal.OrganizationID!=""{if _,err=s.db.Exec(r.Context(),"INSERT INTO project_organizations(project_id,organization_id) VALUES($1,$2)",p.ID,principal.OrganizationID);err!=nil{_,_=s.db.Exec(r.Context(),"DELETE FROM projects WHERE id=$1",p.ID);serverError(w,err);return}};write(w,http.StatusCreated,p)
  })
  mux.HandleFunc("GET /api/v1/assets",func(w http.ResponseWriter,r *http.Request){
-  rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,kind,value,\"authorization\",created_at FROM assets ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
+  rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,kind,value,\"authorization\",created_at FROM assets WHERE ($1='' OR project_id=$1) ORDER BY created_at,id",r.URL.Query().Get("project_id"));if err!=nil{serverError(w,err);return};defer rows.Close()
   out:=[]Asset{};for rows.Next(){var a Asset;if err=rows.Scan(&a.ID,&a.ProjectID,&a.Kind,&a.Value,&a.Authorization,&a.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,a)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
  })
  mux.HandleFunc("POST /api/v1/assets",func(w http.ResponseWriter,r *http.Request){
