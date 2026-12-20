@@ -1,6 +1,7 @@
+
 # SENTINEL Native
 
-Standalone Expo / React Native application workspace for iOS and Android. It intentionally lives at the repository root in `mobile/`, separate from the web dashboard under `apps/web/`.
+Standalone Expo / React Native iOS and Android application workspace.
 
 ## Development
 
@@ -10,12 +11,16 @@ npm install
 npm run start
 ```
 
-Use Expo Go or a local simulator. For a physical phone, configure an API URL reachable over the local network rather than 127.0.0.1.
+Configure the SENTINEL API URL, OIDC issuer, and native public client ID in the app. Register `sentinel://oauthredirect` as the native redirect URI at the identity provider. The API must have `SENTINEL_OIDC_MOBILE_CLIENT_ID` set to the same client ID.
 
-## Current scope
+## Security model
 
-- Native project overview screen backed by the existing API.
-- Development bearer token stored using Expo SecureStore.
-- No browser localStorage token persistence.
+- Authorization Code + PKCE; no embedded client secret.
+- One-time API-issued state and nonce; server verifies issuer, audience, signature, expiry, nonce, verified email, and MFA assurance.
+- Opaque SENTINEL session token stored with Expo SecureStore (iOS Keychain / Android Keystore).
+- API re-checks organization membership and project roles on every request.
+- Sign-out revokes the server-side session and clears device storage.
 
-This is a development starter, not a production mobile release. Native Authorization Code + PKCE, OIDC callback/deep-link handling, MFA, refresh/revocation, app attestation, push notifications, app signing and store release remain incomplete. Use development credentials only.
+## Remaining release work
+
+This is a functional native authentication/API client foundation, not a signed app-store release. Before production distribution, configure provider-specific native redirect/associated-domain settings, privacy disclosures, app signing, release builds, secure transport/pinning policy as appropriate, device attestation policy, push notifications, accessibility/localization and store review. Run provider integration tests on physical iOS and Android devices.
