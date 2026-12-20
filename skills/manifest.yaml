@@ -1,0 +1,42 @@
+apiVersion: sentinel.dev/v1
+kind: SkillCatalogue
+metadata:
+  name: sentinel-core-skills
+  description: Declarative, least-privilege skills for authorized security research
+skills:
+  - id: source-review
+    version: 1.0.0
+    capability: read_repository_content
+    network: disabled
+    human_approval: required_for_external_assessment
+    output: structured_review
+  - id: dependency-review
+    version: 1.0.0
+    capability: read_sbom_and_lockfiles
+    network: disabled
+    human_approval: required_for_external_assessment
+    output: dependency_findings
+  - id: configuration-review
+    version: 1.0.0
+    capability: read_supplied_configuration
+    network: disabled
+    human_approval: required_for_external_assessment
+    output: configuration_findings
+  - id: secret-hygiene
+    version: 1.0.0
+    capability: detect_and_redact_secret_patterns
+    network: disabled
+    human_approval: required_for_external_assessment
+    output: redacted_secret_alerts
+  - id: evidence-integrity
+    version: 1.0.0
+    capability: verify_content_hash
+    network: disabled
+    human_approval: required_for_job_execution
+    output: integrity_result
+  - id: report-draft
+    version: 1.0.0
+    capability: read_approved_finding_metadata
+    network: disabled
+    human_approval: required_for_disclosure
+    output: report_draft
