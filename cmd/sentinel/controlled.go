@@ -29,7 +29,7 @@ func authorizationHandler(s *Store) http.HandlerFunc {
   if !decode(w,r,&in){return}
   in.ID=clean(in.ID);in.ProjectID=clean(in.ProjectID);in.AssetID=clean(in.AssetID);in.ApprovedBy=clean(in.ApprovedBy)
   if in.ID==""||in.ProjectID==""||in.AssetID==""||in.ApprovedBy==""||!in.ExpiresAt.After(time.Now().UTC()){write(w,400,map[string]string{"error":"required fields missing or expires_at is not in the future"});return}
-  tag,err:=s.db.Exec(r.Context(),"INSERT INTO authorizations(id,project_id,asset_id,approved_by,approved_at,expires_at) SELECT $1,$2,$3,$4,now(),$5 WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id=$3 AND a.project_id=$2)",in.ID,in.ProjectID,in.AssetID,in.ApprovedBy,in.ExpiresAt)
+  tag,err:=s.db.Exec(r.Context(),"INSERT INTO authorizations(id,project_id,asset_id,approved_by,approved_at,expires_at) SELECT $1,$2,$3,$4,now(),$5 WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id=$3 AND a.project_id=$2) AND EXISTS (SELECT 1 FROM project_asset_scope_rules sr WHERE sr.project_id=$2 AND sr.asset_id=$3 AND sr.decision='include')",in.ID,in.ProjectID,in.AssetID,in.ApprovedBy,in.ExpiresAt)
   if err!=nil{if isUnique(err){write(w,409,map[string]string{"error":"authorization id already exists"});return};serverError(w,err);return}
   if tag.RowsAffected()==0{write(w,403,map[string]string{"error":"asset does not belong to the specified project"});return}
   write(w,201,map[string]string{"id":in.ID,"status":"active"})
