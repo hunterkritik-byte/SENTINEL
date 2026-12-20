@@ -1,66 +1,87 @@
 package main
 
 import (
+ "context"
+ "embed"
  "encoding/json"
+ "errors"
  "io"
  "log"
  "net/http"
  "os"
  "strings"
- "sync"
  "time"
+
+ "github.com/jackc/pgx/v5"
+ "github.com/jackc/pgx/v5/pgxpool"
 )
+
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
 
 type Project struct { ID string `json:"id"`; Name string `json:"name"`; Owner string `json:"owner"`; CreatedAt time.Time `json:"created_at"` }
 type Asset struct { ID string `json:"id"`; ProjectID string `json:"project_id"`; Kind string `json:"kind"`; Value string `json:"value"`; Authorization string `json:"authorization"`; CreatedAt time.Time `json:"created_at"` }
 type Finding struct { ID string `json:"id"`; ProjectID string `json:"project_id"`; Title string `json:"title"`; Status string `json:"status"`; Evidence string `json:"evidence"`; CreatedAt time.Time `json:"created_at"` }
-type Store struct { mu sync.RWMutex; projects []Project; assets []Asset; findings []Finding }
+type Store struct { db *pgxpool.Pool }
 
-func main() {
- addr:=os.Getenv("SENTINEL_ADDR"); if addr=="" { addr=":8080" }
- log.Printf("SENTINEL API listening on %s",addr)
- log.Fatal(http.ListenAndServe(addr,newHandler(&Store{})))
+func newStore(ctx context.Context,url string)(*Store,error){
+ cfg,err:=pgxpool.ParseConfig(url);if err!=nil{return nil,err};cfg.MaxConns=5
+ db,err:=pgxpool.NewWithConfig(ctx,cfg);if err!=nil{return nil,err}
+ if err=db.Ping(ctx);err!=nil{db.Close();return nil,err}
+ migration,err:=migrationFiles.ReadFile("migrations/001_init.sql");if err!=nil{db.Close();return nil,err}
+ if _,err=db.Exec(ctx,string(migration));err!=nil{db.Close();return nil,err}
+ return &Store{db:db},nil
 }
-
-func newHandler(s *Store) http.Handler {
+func main(){
+ url:=os.Getenv("DATABASE_URL");if url==""{log.Fatal("DATABASE_URL is required")}
+ ctx,cancel:=context.WithTimeout(context.Background(),10*time.Second);defer cancel()
+ store,err:=newStore(ctx,url);if err!=nil{log.Fatalf("database startup: %v",err)};defer store.db.Close()
+ addr:=os.Getenv("SENTINEL_ADDR");if addr==""{addr=":8080"}
+ srv:=&http.Server{Addr:addr,Handler:newHandler(store),ReadHeaderTimeout:5*time.Second,IdleTimeout:60*time.Second}
+ log.Printf("SENTINEL API listening on %s",addr);log.Fatal(srv.ListenAndServe())
+}
+func newHandler(s *Store)http.Handler{
  mux:=http.NewServeMux()
- mux.HandleFunc("GET /healthz",func(w http.ResponseWriter,r *http.Request){ write(w,http.StatusOK,map[string]string{"status":"ok","service":"sentinel-api"}) })
- mux.HandleFunc("GET /api/v1/projects",func(w http.ResponseWriter,r *http.Request){ s.mu.RLock(); defer s.mu.RUnlock(); write(w,http.StatusOK,s.projects) })
+ mux.HandleFunc("GET /healthz",func(w http.ResponseWriter,r *http.Request){if err:=s.db.Ping(r.Context());err!=nil{write(w,http.StatusServiceUnavailable,map[string]string{"status":"unavailable"});return};write(w,http.StatusOK,map[string]string{"status":"ok","service":"sentinel-api"})})
+ mux.HandleFunc("GET /api/v1/projects",func(w http.ResponseWriter,r *http.Request){
+  rows,err:=s.db.Query(r.Context(),"SELECT id,name,owner,created_at FROM projects ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
+  out:=[]Project{};for rows.Next(){var p Project;if err=rows.Scan(&p.ID,&p.Name,&p.Owner,&p.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,p)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
+ })
  mux.HandleFunc("POST /api/v1/projects",func(w http.ResponseWriter,r *http.Request){
-  var in struct { ID string `json:"id"`; Name string `json:"name"`; Owner string `json:"owner"` }
-  if !decode(w,r,&in) { return }; in.ID=clean(in.ID); in.Name=strings.TrimSpace(in.Name); in.Owner=strings.TrimSpace(in.Owner)
-  if in.ID=="" || in.Name=="" || in.Owner=="" { write(w,http.StatusBadRequest,map[string]string{"error":"id, name and owner are required"}); return }
-  p:=Project{in.ID,in.Name,in.Owner,time.Now().UTC()}; s.mu.Lock(); defer s.mu.Unlock()
-  for _,old:=range s.projects { if old.ID==p.ID { write(w,http.StatusConflict,map[string]string{"error":"project id already exists"}); return } }
-  s.projects=append(s.projects,p); write(w,http.StatusCreated,p)
+  var in struct{ID string `json:"id"`;Name string `json:"name"`;Owner string `json:"owner"`};if !decode(w,r,&in){return}
+  in.ID=clean(in.ID);in.Name=strings.TrimSpace(in.Name);in.Owner=strings.TrimSpace(in.Owner)
+  if in.ID==""||in.Name==""||in.Owner==""{write(w,http.StatusBadRequest,map[string]string{"error":"id, name and owner are required"});return}
+  var p Project;err:=s.db.QueryRow(r.Context(),"INSERT INTO projects(id,name,owner) VALUES($1,$2,$3) RETURNING id,name,owner,created_at",in.ID,in.Name,in.Owner).Scan(&p.ID,&p.Name,&p.Owner,&p.CreatedAt)
+  if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"project id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,p)
  })
- mux.HandleFunc("GET /api/v1/assets",func(w http.ResponseWriter,r *http.Request){ s.mu.RLock(); defer s.mu.RUnlock(); write(w,http.StatusOK,s.assets) })
+ mux.HandleFunc("GET /api/v1/assets",func(w http.ResponseWriter,r *http.Request){
+  rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,kind,value,authorization,created_at FROM assets ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
+  out:=[]Asset{};for rows.Next(){var a Asset;if err=rows.Scan(&a.ID,&a.ProjectID,&a.Kind,&a.Value,&a.Authorization,&a.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,a)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
+ })
  mux.HandleFunc("POST /api/v1/assets",func(w http.ResponseWriter,r *http.Request){
-  var a Asset; if !decode(w,r,&a) { return }; a.ID=clean(a.ID); a.Kind=strings.ToLower(strings.TrimSpace(a.Kind)); a.Value=strings.TrimSpace(a.Value); a.ProjectID=clean(a.ProjectID); a.Authorization=strings.TrimSpace(a.Authorization)
-  if a.ID=="" || a.ProjectID=="" || a.Value=="" || a.Authorization=="" { write(w,http.StatusBadRequest,map[string]string{"error":"id, project_id, value and authorization reference are required"}); return }
-  if a.Kind!="repository" && a.Kind!="domain" && a.Kind!="cloud-account" && a.Kind!="application" { write(w,http.StatusBadRequest,map[string]string{"error":"unsupported asset kind"}); return }
-  s.mu.Lock(); defer s.mu.Unlock(); if !hasProject(s,a.ProjectID) { write(w,http.StatusNotFound,map[string]string{"error":"project not found"}); return }
-  for _,old:=range s.assets { if old.ID==a.ID { write(w,http.StatusConflict,map[string]string{"error":"asset id already exists"}); return } }
-  a.CreatedAt=time.Now().UTC(); s.assets=append(s.assets,a); write(w,http.StatusCreated,a)
+  var a Asset;if !decode(w,r,&a){return};a.ID=clean(a.ID);a.ProjectID=clean(a.ProjectID);a.Kind=strings.ToLower(strings.TrimSpace(a.Kind));a.Value=strings.TrimSpace(a.Value);a.Authorization=strings.TrimSpace(a.Authorization)
+  if a.ID==""||a.ProjectID==""||a.Value==""||a.Authorization==""{write(w,http.StatusBadRequest,map[string]string{"error":"id, project_id, value and authorization reference are required"});return}
+  if a.Kind!="repository"&&a.Kind!="domain"&&a.Kind!="cloud-account"&&a.Kind!="application"{write(w,http.StatusBadRequest,map[string]string{"error":"unsupported asset kind"});return}
+  err:=s.db.QueryRow(r.Context(),"INSERT INTO assets(id,project_id,kind,value,authorization) VALUES($1,$2,$3,$4,$5) RETURNING id,project_id,kind,value,authorization,created_at",a.ID,a.ProjectID,a.Kind,a.Value,a.Authorization).Scan(&a.ID,&a.ProjectID,&a.Kind,&a.Value,&a.Authorization,&a.CreatedAt)
+  if isForeignKey(err){write(w,http.StatusNotFound,map[string]string{"error":"project not found"});return};if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"asset id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,a)
  })
- mux.HandleFunc("GET /api/v1/findings",func(w http.ResponseWriter,r *http.Request){ s.mu.RLock(); defer s.mu.RUnlock(); write(w,http.StatusOK,s.findings) })
+ mux.HandleFunc("GET /api/v1/findings",func(w http.ResponseWriter,r *http.Request){
+  rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,title,status,evidence,created_at FROM findings ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
+  out:=[]Finding{};for rows.Next(){var f Finding;if err=rows.Scan(&f.ID,&f.ProjectID,&f.Title,&f.Status,&f.Evidence,&f.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,f)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
+ })
  mux.HandleFunc("POST /api/v1/findings",func(w http.ResponseWriter,r *http.Request){
-  var f Finding; if !decode(w,r,&f) { return }; f.ID=clean(f.ID); f.ProjectID=clean(f.ProjectID); f.Title=strings.TrimSpace(f.Title); f.Evidence=strings.TrimSpace(f.Evidence)
-  if f.ID=="" || f.ProjectID=="" || f.Title=="" || f.Evidence=="" { write(w,http.StatusBadRequest,map[string]string{"error":"id, project_id, title and evidence are required"}); return }
-  if f.Status=="" { f.Status="potential" }; if f.Status!="potential" && f.Status!="reproduced" && f.Status!="validated" { write(w,http.StatusBadRequest,map[string]string{"error":"status must be potential, reproduced, or validated"}); return }
-  s.mu.Lock(); defer s.mu.Unlock(); if !hasProject(s,f.ProjectID) { write(w,http.StatusNotFound,map[string]string{"error":"project not found"}); return }
-  for _,old:=range s.findings { if old.ID==f.ID { write(w,http.StatusConflict,map[string]string{"error":"finding id already exists"}); return } }
-  f.CreatedAt=time.Now().UTC(); s.findings=append(s.findings,f); write(w,http.StatusCreated,f)
+  var f Finding;if !decode(w,r,&f){return};f.ID=clean(f.ID);f.ProjectID=clean(f.ProjectID);f.Title=strings.TrimSpace(f.Title);f.Evidence=strings.TrimSpace(f.Evidence)
+  if f.ID==""||f.ProjectID==""||f.Title==""||f.Evidence==""{write(w,http.StatusBadRequest,map[string]string{"error":"id, project_id, title and evidence are required"});return}
+  if f.Status==""{f.Status="potential"};if f.Status!="potential"&&f.Status!="reproduced"&&f.Status!="validated"{write(w,http.StatusBadRequest,map[string]string{"error":"status must be potential, reproduced, or validated"});return}
+  err:=s.db.QueryRow(r.Context(),"INSERT INTO findings(id,project_id,title,status,evidence) VALUES($1,$2,$3,$4,$5) RETURNING id,project_id,title,status,evidence,created_at",f.ID,f.ProjectID,f.Title,f.Status,f.Evidence).Scan(&f.ID,&f.ProjectID,&f.Title,&f.Status,&f.Evidence,&f.CreatedAt)
+  if isForeignKey(err){write(w,http.StatusNotFound,map[string]string{"error":"project not found"});return};if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"finding id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,f)
  })
  return withHeaders(mux)
 }
-func hasProject(s *Store,id string) bool { for _,p:=range s.projects { if p.ID==id { return true } }; return false }
-func clean(v string) string { return strings.TrimSpace(v) }
-func decode(w http.ResponseWriter,r *http.Request,v any) bool {
- defer r.Body.Close(); r.Body=http.MaxBytesReader(w,r.Body,1<<20); d:=json.NewDecoder(r.Body); d.DisallowUnknownFields()
- if err:=d.Decode(v); err!=nil { write(w,http.StatusBadRequest,map[string]string{"error":"invalid JSON: "+err.Error()}); return false }
- var extra any; if err:=d.Decode(&extra); err!=io.EOF { write(w,http.StatusBadRequest,map[string]string{"error":"invalid JSON: request must contain one JSON value"}); return false }
- return true
-}
-func write(w http.ResponseWriter,status int,v any) { w.Header().Set("Content-Type","application/json"); w.WriteHeader(status); _=json.NewEncoder(w).Encode(v) }
-func withHeaders(next http.Handler) http.Handler { return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){ w.Header().Set("X-Content-Type-Options","nosniff"); w.Header().Set("Cache-Control","no-store"); next.ServeHTTP(w,r) }) }
+func isUnique(err error)bool{var e *pgx.PgError;return errors.As(err,&e)&&e.Code=="23505"}
+func isForeignKey(err error)bool{var e *pgx.PgError;return errors.As(err,&e)&&e.Code=="23503"}
+func serverError(w http.ResponseWriter,err error){log.Printf("request failed: %v",err);write(w,http.StatusInternalServerError,map[string]string{"error":"internal server error"})}
+func clean(v string)string{return strings.TrimSpace(v)}
+func decode(w http.ResponseWriter,r *http.Request,v any)bool{defer r.Body.Close();r.Body=http.MaxBytesReader(w,r.Body,1<<20);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if err:=d.Decode(v);err!=nil{write(w,http.StatusBadRequest,map[string]string{"error":"invalid JSON: "+err.Error()});return false};var extra any;if err:=d.Decode(&extra);err!=io.EOF{write(w,http.StatusBadRequest,map[string]string{"error":"invalid JSON: request must contain one JSON value"});return false};return true}
+func write(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_=json.NewEncoder(w).Encode(v)}
+func withHeaders(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Cache-Control","no-store");next.ServeHTTP(w,r)})}
