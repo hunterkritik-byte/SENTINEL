@@ -1,2 +1,384 @@
 # SENTINEL
-An AI-powered autonomous security research platform for authorized enterprise security assessments. Discover, analyze, reproduce, validate, and responsibly report vulnerabilities with multi-agent intelligence, integrated security tools, evidence-backed findings, and human-approved disclosure workflows.
+### Autonomous Security Research & Responsible Disclosure Platform
+
+**Discover. Validate. Secure. Report.**
+
+SENTINEL is an AI-assisted security research platform being developed for authorized enterprise security assessments. It aims to connect asset intelligence, code and configuration analysis, evidence management, safe validation, remediation guidance, and responsible disclosure in one auditable workflow.
+
+> **Status: Early development / MVP foundation.** This repository is not a production-ready scanner or penetration-testing framework. The current API is an in-memory prototype. Planned capabilities below are not claims of implemented functionality.
+
+## Contents
+- [Vision](#vision)
+- [Principles](#principles)
+- [Current implementation](#current-implementation)
+- [Architecture](#architecture)
+- [Authorization and safety](#authorization-and-safety)
+- [Quick start](#quick-start)
+- [API reference](#api-reference)
+- [Tool integrations](#tool-integrations)
+- [AI strategy](#ai-strategy)
+- [Finding lifecycle](#finding-lifecycle)
+- [Evidence and disclosure](#evidence-and-disclosure)
+- [Roadmap](#roadmap)
+- [Development](#development)
+- [Threat model](#threat-model)
+
+## Vision
+
+Security teams work across disconnected scanners, dashboards, spreadsheets, issue trackers, repositories, and disclosure channels. SENTINEL aims to provide a unified workflow where authorized assets and boundaries are explicit, analysis is repeatable, findings are evidence-backed, and every consequential action is auditable.
+
+The long-term workflow is to inventory authorized assets; analyze source code, dependencies, cloud configuration, APIs, and application design; identify potential weaknesses; reproduce suspected issues in safe environments; record evidence; recommend remediation; prepare reports for responsible owners; and track acknowledgement, fixes, and retesting.
+
+SENTINEL is intended for product security teams, application security engineers, enterprise security teams, and researchers operating under explicit authorization.
+
+## Principles
+
+1. **Authorization before assessment.** A public domain, repository, or reachable service is not proof of permission.
+2. **Evidence before severity.** AI-generated explanations are not proof. Findings need supporting evidence and transparent validation state.
+3. **Human control.** Humans approve active assessments, production-impacting checks, external communications, and disclosure submissions.
+4. **Safe validation.** Prefer static analysis, local fixtures, owned test environments, and non-destructive checks. Never access customer data, establish persistence, evade monitoring, or disrupt services.
+5. **Explainability.** Record what ran, against which authorized asset, with which tool version, configuration, and approval.
+6. **Extensible integrations.** Tools use versioned adapters with declared capabilities, provenance, and health checks.
+7. **Secure defaults.** Least privilege, bounded resources, secret isolation, explicit scope, and conservative defaults are core requirements.
+
+## Current implementation
+
+The initial repository foundation includes:
+- Go HTTP API using the standard library.
+- Health endpoint.
+- Basic project creation and listing.
+- Asset registration associated with a project and authorization reference.
+- Finding creation and listing.
+- Finding states: potential, reproduced, and validated.
+- JSON request-size limits and rejection of unknown JSON fields.
+- Basic response security headers.
+- Minimal non-root container image.
+- Docker Compose development configuration, Makefile, and environment example.
+
+### Limitations
+
+The prototype stores data in memory, so data disappears on restart. It does not yet provide authentication, user-level authorization, persistent storage, a frontend, background workers, real scanner execution, AI integration, report delivery, or production-grade audit logging.
+
+It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, persistence, tenant isolation, and operational safeguards exist.
+
+## Architecture
+
+~~~text
+                    +--------------------------+
+                    | Web Dashboard             |
+                    | Projects / Findings       |
+                    +------------+-------------+
+                                 |
+                    +------------v-------------+
+                    | API Gateway               |
+                    | Identity / RBAC           |
+                    +------------+-------------+
+                                 |
+            +--------------------+--------------------+
+            |                    |                    |
+   +--------v-------+   +--------v-------+   +--------v-------+
+   | Projects and   |   | Scope and      |   | Findings and   |
+   | Assets         |   | Approvals      |   | Evidence       |
+   +--------+-------+   +--------+-------+   +--------+-------+
+            +--------------------+--------------------+
+                                 |
+                    +------------v-------------+
+                    | Job Orchestrator          |
+                    | Policy / Budgets          |
+                    +------------+-------------+
+                                 |
+              +------------------+------------------+
+              |                  |                  |
+       +------v------+    +------v------+    +------v------+
+       | Code Audit  |    | Dependency  |    | Config      |
+       | Worker      |    | Worker      |    | Review      |
+       +------+------+    +------+------+    +------+------+
+                                 |
+                    +------------v-------------+
+                    | Evidence and Validation   |
+                    | Human Review              |
+                    +------------+-------------+
+                                 |
+                    +------------v-------------+
+                    | Report and Disclosure     |
+                    | Approval Required         |
+                    +--------------------------+
+~~~
+
+The API and identity layer will authenticate users and apply project permissions. The project and asset service will store ownership and authorization relationships. A scope service will fail closed when permission is missing, expired, ambiguous, or revoked. The orchestrator will schedule approved work with concurrency and time budgets. Workers will run narrowly scoped analysis tasks. The evidence engine will preserve provenance and integrity metadata. The validation service will favor local fixtures and approved test environments. Reporting will prepare drafts for human approval.
+
+## Authorization and safety
+
+A future authorization record should include:
+- Organization and accountable owner.
+- Project and exact asset identifiers.
+- Authorized testing methods and explicit exclusions.
+- Start and expiration times.
+- Rate, concurrency, and resource limits.
+- Approved environments.
+- Emergency stop contact and process.
+- Approval provenance and revocation state.
+
+Scope decisions must consider the asset, operation, environment, time window, and user or service identity. Redirects, DNS changes, shared hosting, third-party services, and newly discovered hosts must not silently expand scope.
+
+The platform defaults to **no active testing** until a valid authorization record and approved assessment plan exist. It must not perform destructive actions, access real user information, attempt persistence, evade detection, or continue after an authorization boundary is reached.
+
+## Quick start
+
+### Requirements
+- Go 1.23 or later.
+- Git.
+- Docker Engine and Docker Compose (optional).
+
+### Run locally
+
+~~~bash
+git clone https://github.com/hunterkritik-byte/SENTINEL.git
+cd SENTINEL
+go run ./cmd/sentinel
+~~~
+
+The API listens on port 8080 by default.
+
+~~~bash
+curl http://localhost:8080/healthz
+~~~
+
+Expected response:
+
+~~~json
+{"service":"sentinel-api","status":"ok"}
+~~~
+
+### Docker
+
+~~~bash
+docker compose up --build
+docker compose down
+~~~
+
+### Build and test
+
+~~~bash
+go build ./...
+go test ./...
+gofmt -w ./cmd
+~~~
+
+## API reference
+
+The current prototype exposes a small JSON API. It is unauthenticated and in-memory; use it only on a trusted local development machine.
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /healthz | Health check |
+| GET | /api/v1/projects | List projects |
+| POST | /api/v1/projects | Create a project |
+| GET | /api/v1/assets | List assets |
+| POST | /api/v1/assets | Register an asset |
+| GET | /api/v1/findings | List findings |
+| POST | /api/v1/findings | Create a finding |
+
+Create a project:
+
+~~~json
+{
+  "id": "demo",
+  "name": "Local security lab",
+  "owner": "Example Security Team"
+}
+~~~
+
+Register an asset:
+
+~~~json
+{
+  "id": "demo-repository",
+  "project_id": "demo",
+  "kind": "repository",
+  "value": "https://github.com/example/owned-project",
+  "authorization": "AUTH-RECORD-001"
+}
+~~~
+
+Supported asset kinds are repository, domain, cloud-account, and application. The authorization value is only a reference string in this prototype; the API does not verify the underlying authorization document and does not initiate scans.
+
+Create a sample finding:
+
+~~~json
+{
+  "id": "finding-demo-001",
+  "project_id": "demo",
+  "title": "Example potential security issue",
+  "status": "potential",
+  "evidence": "Local demonstration evidence reference"
+}
+~~~
+
+Allowed states are potential, reproduced, and validated. The prototype accepts a supplied state for demonstration; it does not independently verify reproduction or impact. A future validation service must enforce transitions using reviewable evidence.
+
+## Tool integrations
+
+The planned tool manager will provide a controlled integration lifecycle. Each adapter should declare its stable identifier and version, publisher, source repository, release checksum or signature, supported platforms, required permissions, network needs, input/output schema, resource limits, license, update policy, and health check.
+
+The installer should verify provenance and integrity before installation. Updates should be version-pinned and reviewable. Tools should run in isolated workers with restricted filesystem, network, CPU, memory, and execution time.
+
+The initial catalogue will focus on defensive code analysis, dependency intelligence, secret detection, configuration review, and API schema validation. Installing a tool does not authorize running it against an external target.
+
+## AI strategy
+
+SENTINEL is intended to support multiple model providers through a common adapter interface. The adapter normalizes model identifiers, request and response formats, timeouts, retries, structured output, redaction, token budgets, and audit metadata.
+
+API keys must be supplied through environment variables or a secret manager. They must never be committed to Git, logged, or embedded in frontend bundles.
+
+AI output is advisory. It cannot independently authorize testing, declare a vulnerability confirmed, set final severity, or send a disclosure report. Repository content, webpages, scanner output, and external documents are untrusted data; prompt injection inside them must never override policy or assessment scope.
+
+## Finding lifecycle
+
+A finding should eventually contain a unique identifier, project, affected asset, component, summary, weakness category, affected version, preconditions, evidence references, reproduction environment, confidence, validation state, severity rationale, remediation, reviewer, and disclosure status.
+
+| State | Meaning |
+|---|---|
+| Potential | Suspected issue requiring review |
+| Reproduced | Controlled reproduction documented |
+| Validated | Evidence and impact reviewed by an authorized human |
+| Rejected | False positive or not a security issue |
+| Fixed | Owner addressed the issue |
+| Retested | Remediation outcome checked |
+
+State changes should be append-only audit events rather than silent overwrites.
+
+## Evidence and disclosure
+
+A useful report should contain a concise title, affected asset and component, weakness summary, preconditions, realistic impact, safe reproduction description, minimal supporting evidence, affected versions, remediation, and researcher contact details.
+
+Evidence should be minimized. Do not store passwords, access tokens, private keys, customer records, or unrelated personal data. Sensitive artifacts should be encrypted, access-controlled, and retained only as long as necessary.
+
+SENTINEL generates drafts. A human reviews and approves every external disclosure. Researchers and operators must follow the organization's published security policy and bug bounty rules. Stop when permission is unclear, withdrawn, or exceeded.
+
+## Roadmap
+
+### Milestone 1 — Core foundation
+- [x] Go API bootstrap.
+- [x] Health endpoint.
+- [x] Basic project API.
+- [x] Basic asset registry.
+- [x] Basic finding registry.
+- [x] Docker development setup.
+- [ ] Automated tests and CI.
+- [ ] Persistent PostgreSQL repository.
+- [ ] API authentication and RBAC.
+
+### Milestone 2 — Authorization and audit
+- [ ] Organization and team model.
+- [ ] Authorization records with expiry and revocation.
+- [ ] Explicit asset scope and exclusions.
+- [ ] Assessment approval workflow.
+- [ ] Append-only audit events.
+- [ ] Emergency stop controls.
+
+### Milestone 3 — Analysis integrations
+- [ ] Versioned tool adapter interface.
+- [ ] Tool provenance and integrity verification.
+- [ ] Source repository analysis.
+- [ ] Dependency and secret analysis.
+- [ ] Configuration and infrastructure review.
+- [ ] Isolated worker execution.
+
+### Milestone 4 — Evidence and validation
+- [ ] Evidence metadata and hashing.
+- [ ] Duplicate correlation.
+- [ ] Safe test fixture support.
+- [ ] Validation review workflow.
+- [ ] Confidence and severity rationale.
+- [ ] Reproduction artifact management.
+
+### Milestone 5 — AI and reporting
+- [ ] Provider-neutral model interface.
+- [ ] Configurable model endpoints.
+- [ ] Structured output validation.
+- [ ] Cost and token budgets.
+- [ ] Report templates.
+- [ ] Human-approved disclosure workflow.
+
+### Milestone 6 — Enterprise experience
+- [ ] Next.js dashboard.
+- [ ] SSO and organization roles.
+- [ ] Notifications and integrations.
+- [ ] Remediation tracking.
+- [ ] Metrics and audit exports.
+- [ ] Deployment and backup guidance.
+
+## Development
+
+Planned layout:
+
+~~~text
+SENTINEL/
+├── cmd/sentinel/main.go
+├── internal/api/
+├── internal/auth/
+├── internal/assets/
+├── internal/findings/
+├── internal/evidence/
+├── internal/scope/
+├── internal/tools/
+├── internal/audit/
+├── web/
+├── docs/
+├── deployments/
+├── .env.example
+├── Dockerfile
+├── docker-compose.yml
+├── Makefile
+├── go.mod
+└── README.md
+~~~
+
+Directories shown as future locations may not exist yet.
+
+Engineering expectations:
+- Keep packages small and focused.
+- Prefer explicit interfaces over hidden global state.
+- Validate all untrusted input.
+- Avoid shell interpolation when invoking tools.
+- Use context cancellation and bounded timeouts.
+- Never log secrets or sensitive evidence.
+- Add tests for authorization and scope decisions.
+- Pin dependencies and scan release artifacts.
+- Document limitations honestly.
+- Keep active assessment capabilities disabled unless explicitly approved.
+
+## Configuration
+
+The current API supports:
+
+| Variable | Default | Description |
+|---|---|---|
+| SENTINEL_ADDR | :8080 | HTTP listen address |
+
+Copy .env.example for local configuration. Do not commit real credentials or private configuration files. Future configuration will cover database connections, identity providers, model providers, worker limits, evidence storage, and audit retention.
+
+## Deployment considerations
+
+The included Compose file is for development only. Before shared or production deployment, SENTINEL needs authentication, strong authorization, TLS, persistent storage, encrypted backups, tenant isolation, secret management, worker egress restrictions, container hardening, rate limits, audit logging, retention policies, and incident response procedures.
+
+**Do not expose the current unauthenticated prototype to the internet.**
+
+## Threat model
+
+SENTINEL may eventually hold asset inventories, source code, findings, and sensitive evidence. Threats include unauthorized access, cross-tenant exposure, prompt injection, compromised tool packages, credential leakage, scope confusion, worker escape, evidence tampering, disclosure abuse, and denial of service.
+
+Mitigations include strict tenant boundaries, signed integrations, least privilege, input isolation, output validation, secret redaction, immutable audit trails, bounded execution, and human approval.
+
+## Contributing
+
+Contributions are welcome. Explain the problem, keep changes focused, add tests, document security-sensitive behavior, and never include real credentials, private customer data, or unredacted vulnerability evidence. Security-sensitive changes should include a short threat analysis explaining how authorization, scope, and auditability are preserved.
+
+## License
+
+This project is in early development. A repository license should be selected and added before redistribution terms are assumed. Until a LICENSE file is present, do not assume the code is available under an open-source license.
+
+---
+
+**SENTINEL — a more evidence-driven, accountable approach to security research.**
