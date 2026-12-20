@@ -34,7 +34,9 @@ func newStore(ctx context.Context,url string)(*Store,error){
   migration,readErr:=migrationFiles.ReadFile("migrations/"+entry.Name());if readErr!=nil{db.Close();return nil,readErr}
   if _,execErr:=db.Exec(ctx,string(migration));execErr!=nil{db.Close();return nil,execErr}
  }
- store := &Store{db:db}\n if err := seedRoleTokens(ctx, store); err != nil { db.Close(); return nil, err }\n return store,nil
+ store := &Store{db:db}
+ if err := seedRoleTokens(ctx, store); err != nil { db.Close(); return nil, err }
+ return store,nil
 }
 func main(){
  url:=os.Getenv("DATABASE_URL");if url==""{log.Fatal("DATABASE_URL is required")}
@@ -80,7 +82,10 @@ func newHandler(s *Store)http.Handler{
   err:=s.db.QueryRow(r.Context(),"INSERT INTO findings(id,project_id,title,status,evidence) VALUES($1,$2,$3,$4,$5) RETURNING id,project_id,title,status,evidence,created_at",f.ID,f.ProjectID,f.Title,f.Status,f.Evidence).Scan(&f.ID,&f.ProjectID,&f.Title,&f.Status,&f.Evidence,&f.CreatedAt)
   if isForeignKey(err){write(w,http.StatusNotFound,map[string]string{"error":"project not found"});return};if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"finding id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,f)
  })
- mux.HandleFunc("POST /api/v1/agent/chat", agentChatHandler())\n mux.HandleFunc("POST /api/v1/events", eventIngestHandler(s))\n mux.HandleFunc("POST /api/v1/baselines", baselineHandler(s))\n mux.HandleFunc("GET /api/v1/detections", detectionListHandler(s))
+ mux.HandleFunc("POST /api/v1/agent/chat", agentChatHandler())
+ mux.HandleFunc("POST /api/v1/events", eventIngestHandler(s))
+ mux.HandleFunc("POST /api/v1/baselines", baselineHandler(s))
+ mux.HandleFunc("GET /api/v1/detections", detectionListHandler(s))
 	mux.HandleFunc("POST /api/v1/agent/plan", agentPlanHandler(s))
  mux.HandleFunc("POST /api/v1/authorizations", authorizationHandler(s))
  mux.HandleFunc("POST /api/v1/authorizations/{id}/revoke", revokeAuthorizationHandler(s))
