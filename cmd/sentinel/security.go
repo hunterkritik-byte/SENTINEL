@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"bytes"
+	"encoding/json"
+	"io"
 	"fmt"
 	"log"
 	"net/http"
@@ -80,10 +83,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			write(w, http.StatusForbidden, map[string]string{"error": "per-user key vault requires a verified OIDC identity"})
 			return
 		}
-		if usingOIDC && r.URL.Path != "/api/v1/session" && r.URL.Path != "/api/v1/keys" && !strings.HasPrefix(r.URL.Path, "/api/v1/keys/") {
-			write(w, http.StatusForbidden, map[string]string{"error": "OIDC session access is limited until organization-scoped project and asset authorization is enabled"})
-			return
-		}
+		if usingOIDC && !authorizeOIDCProjectRequest(w,r,s,p) { return }
 		if !auth.Allows(p.Role, r.Method, r.URL.Path) {
 			write(w, http.StatusForbidden, map[string]string{"error": "role is not permitted to perform this operation"})
 			return
@@ -112,4 +112,57 @@ func sameOriginRequest(r *http.Request) bool {
 	if err != nil || origin.Host == "" || origin.Host != r.Host { return false }
 	if origin.Scheme != "https" && !(origin.Scheme == "http" && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:"))) { return false }
 	return true
+}
+
+func authorizeOIDCProjectRequest(w http.ResponseWriter,r *http.Request,s *Store,p auth.Principal) bool {
+	path:=r.URL.Path
+	if path=="/api/v1/session" || path=="/api/v1/keys" || strings.HasPrefix(path,"/api/v1/keys/") { return true }
+	if path=="/api/v1/notifications" { return p.OrganizationID!="" }
+	if path=="/api/v1/projects" {
+		if r.Method==http.MethodGet { return true }
+		if r.Method==http.MethodPost && p.Role==auth.Admin { return true }
+		write(w,http.StatusForbidden,map[string]string{"error":"only organization administrators can create projects"});return false
+	}
+	if path=="/api/v1/metrics" || strings.HasPrefix(path,"/api/v1/audit/") || path=="/api/v1/agent/chat" {
+		write(w,http.StatusForbidden,map[string]string{"error":"endpoint is not available to organization-scoped sessions"});return false
+	}
+	projectID,err:=requestProjectID(r,s)
+	if err!=nil || projectID=="" { write(w,http.StatusForbidden,map[string]string{"error":"project_id is required and must resolve to a project in this organization"});return false }
+	var allowed bool
+	err=s.db.QueryRow(r.Context(),`SELECT EXISTS(
+		SELECT 1 FROM project_organizations po
+		JOIN organization_members m ON m.organization_id=po.organization_id
+		WHERE po.project_id=$1 AND po.organization_id=$2 AND m.subject=$3 AND m.status='active'
+	)`,projectID,p.OrganizationID,p.Subject).Scan(&allowed)
+	if err!=nil { serverError(w,err);return false }
+	if !allowed { write(w,http.StatusForbidden,map[string]string{"error":"no active membership for this project in the selected organization"});return false }
+	return true
+}
+
+func requestProjectID(r *http.Request,s *Store)(string,error) {
+	if v:=clean(r.URL.Query().Get("project_id"));v!="" { return v,nil }
+	path:=r.URL.Path
+	var resourceID,query string
+	switch {
+	case strings.HasPrefix(path,"/api/v1/findings/") && strings.HasSuffix(path,"/artifacts"):
+		resourceID=strings.TrimSuffix(strings.TrimPrefix(path,"/api/v1/findings/"),"/artifacts");query="SELECT project_id FROM findings WHERE id=$1"
+	case strings.HasPrefix(path,"/api/v1/artifacts/"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/artifacts/");query="SELECT project_id FROM reproduction_artifacts WHERE id=$1"
+	case strings.HasPrefix(path,"/api/v1/correlations/"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/correlations/");resourceID=strings.TrimSuffix(resourceID,"/review");query="SELECT project_id FROM finding_correlations WHERE id=$1"
+	case strings.HasPrefix(path,"/api/v1/validation-reviews/"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/validation-reviews/");resourceID=strings.TrimSuffix(resourceID,"/review");query="SELECT project_id FROM validation_reviews WHERE id=$1"
+	case strings.HasPrefix(path,"/api/v1/remediations/"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/remediations/");query="SELECT project_id FROM remediation_items WHERE id=$1"
+	case strings.HasPrefix(path,"/api/v1/fixtures/"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/fixtures/");query="SELECT project_id FROM safe_fixtures WHERE id=$1"
+	}
+	if query!="" && resourceID!="" { var id string;err:=s.db.QueryRow(r.Context(),query,resourceID).Scan(&id);return id,err }
+	if r.Method==http.MethodGet || r.Method==http.MethodHead { return "",nil }
+	body,err:=io.ReadAll(io.LimitReader(r.Body,1<<20));if err!=nil{return "",err};r.Body=io.NopCloser(bytes.NewReader(body))
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(body,&fields)!=nil { return "",nil }
+	for _,key:=range []string{"project_id"} { var value string;if raw:=fields[key];len(raw)>0 && json.Unmarshal(raw,&value)==nil && clean(value)!="" { return clean(value),nil } }
+	if raw:=fields["finding_id"];len(raw)>0 { var id string;if json.Unmarshal(raw,&id)==nil && id!="" { var project string;err=s.db.QueryRow(r.Context(),"SELECT project_id FROM findings WHERE id=$1",id).Scan(&project);return project,err } }
+	return "",nil
 }
