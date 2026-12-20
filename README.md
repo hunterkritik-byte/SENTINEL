@@ -29,7 +29,9 @@ SENTINEL is an AI-assisted security research platform being developed for author
 - [MCP server](mcp/README.md)
 - [AI provider configuration](docs/AI_PROVIDERS.md)
 - [Enterprise capabilities](docs/ENTERPRISE.md)
-- [Specialist agents](agents/README.md)\n- [Agent orchestration and safety model](docs/AGENT_ORCHESTRATION.md)\n- [ARTEX-informed defensive monitoring](docs/ARTEX_DEFENDER_PLAYBOOK.md)
+- [Specialist agents](agents/README.md)
+- [Agent orchestration and safety model](docs/AGENT_ORCHESTRATION.md)
+- [ARTEX-informed defensive monitoring](docs/ARTEX_DEFENDER_PLAYBOOK.md)\n- [Agent orchestration and safety model](docs/AGENT_ORCHESTRATION.md)\n- [ARTEX-informed defensive monitoring](docs/ARTEX_DEFENDER_PLAYBOOK.md)
 - [Recursive self-improvement](recursive-self-improvement.md)
 
 ## Vision
@@ -65,7 +67,7 @@ The current MVP foundation includes:
 - Per-user AES-256-GCM encrypted AI provider-key storage with subject/provider binding; master key remains deployment-managed.
 - Slack incoming-webhook and GitHub repository-dispatch outbox worker with idempotent delivery records and bounded retries.
 - SHA-256 chained audit records with verification endpoint and guarded encrypted backup/restore scripts.
-- Expo/React Native iOS and Android starter in standalone `mobile/` workspace with device secure storage for development credentials.
+- Expo/React Native iOS and Android starter in standalone `mobile/` workspace in standalone `mobile/` workspace with device secure storage for development credentials.
 - Enterprise schema foundations for organizations, membership roles, integrations, notification outbox, and remediation items.
 - Remediation APIs, aggregate metrics, and admin-only bounded JSON audit export.
 - Read-only TypeScript MCP server with a fixed API allowlist, origin restrictions, timeout, and response-size budget.
