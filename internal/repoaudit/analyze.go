@@ -13,7 +13,7 @@ type File struct { Path string `json:"path"`; Content string `json:"content"` }
 type Finding struct { RuleID string `json:"rule_id"`; Title string `json:"title"`; Severity string `json:"severity"`; Confidence string `json:"confidence"`; Path string `json:"path"`; Line int `json:"line"`; EvidenceDigest string `json:"evidence_digest"`; Rationale string `json:"rationale"` }
 type Summary struct { Files int `json:"files"`; Findings []Finding `json:"findings"`; InputDigest string `json:"input_digest"` }
 
-var secretPatterns=[]struct{id,title string;re *regexp.Regexp}{
+var secretPatterns=[]struct{id,title,re string}{
 	{"secret.private-key","Private key material","-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"},
 	{"secret.cloud-key","Cloud access key pattern",`\bAKIA[0-9A-Z]{16}\b`},
 	{"secret.token-assignment","Hard-coded token or password assignment",`(?i)(api[_-]?key|access[_-]?token|client[_-]?secret|password)\s*[:=]\s*["'][^"'\s]{12,}["']`},
