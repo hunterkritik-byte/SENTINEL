@@ -13,6 +13,8 @@ import (
 type principalKey struct{}
 
 func seedRoleTokens(ctx context.Context, s *Store) error {
+	_, err := s.db.Exec(ctx, "UPDATE api_tokens SET enabled=false WHERE subject IN ('admin-environment-token','analyst-environment-token','viewer-environment-token')")
+	if err != nil { return err }
 	seen := map[string]bool{}
 	for _, item := range []struct{ env, role string }{
 		{"SENTINEL_ADMIN_TOKEN", "admin"},
