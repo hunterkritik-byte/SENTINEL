@@ -547,7 +547,7 @@ The future traffic handler is specified in [docs/TRAFFIC_GOVERNANCE.md](docs/TRA
 | [Security model](docs/SECURITY_MODEL.md) | Authorization, approvals, worker isolation and threat controls |
 | [Worker adapters](docs/WORKER_ADAPTERS.md) | Skill and adapter contract |
 | [Traffic governance](docs/TRAFFIC_GOVERNANCE.md) | Future traffic policy requirements |
-| [Operations](docs/OPERATIONS.md) | Deployment, backups and incident handling |
+| [Operations](docs/OPERATIONS.md) | Deployment, backups and incident handling |\n| [API reference](docs/API.md) | Endpoint contracts and error behavior |\n| [Deployment](docs/DEPLOYMENT.md) | Local Compose and production readiness checklist |
 | [Skill catalogue](skills/manifest.yaml) | Declarative capability manifest |
 
 ## Local environment
