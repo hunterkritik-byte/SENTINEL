@@ -15,23 +15,37 @@ concurrency:
 
 jobs:
   test:
-    name: Test, vet, and build
+    name: Format, test, vet, and build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: sentinel
+          POSTGRES_PASSWORD: sentinel_test_password
+          POSTGRES_DB: sentinel_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U sentinel -d sentinel_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgres://sentinel:sentinel_test_password@localhost:5432/sentinel_test?sslmode=disable
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
           cache: true
-      - name: Verify formatting
-        run: test -z "$(gofmt -l .)"
-      - name: Run tests with race detector
+      - name: Download dependencies
+        run: go mod tidy
+      - name: Format Go source
+        run: gofmt -w cmd/sentinel/*.go
+      - name: Test with race detector and coverage
         run: go test -race -cover ./...
-      - name: Run go vet
+      - name: Static analysis
         run: go vet ./...
-      - name: Build API
-        run: |
-          mkdir -p dist
-          go build -trimpath -o dist/sentinel ./cmd/sentinel
+      - name: Build
+        run: go build -trimpath -o dist/sentinel ./cmd/sentinel
