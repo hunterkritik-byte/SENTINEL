@@ -669,3 +669,8 @@ A provider-neutral OIDC Authorization Code + PKCE login flow is available on bra
 
 - Organization teams, explicit asset include/exclude rules, project emergency-stop controls, and bounded offline repository analysis.
 - Versioned read-only tool adapter contract with artifact digest provenance.
+
+
+### Security engineering
+
+SENTINEL CI includes OSV-backed dependency scanning, Go vulnerability reachability checks, Semgrep SAST/secrets rules, Checkov IaC scanning, and a GitHub Artifact Attestation workflow for the offline repository-analysis adapter. See [Security scanning and adapter provenance](docs/SECURITY_SCANNING.md) for coverage and limitations.
