@@ -103,7 +103,11 @@ func baselineHandler(s *Store) http.HandlerFunc {
 		if !decode(w,r,&in){return}
 		in.ProjectID,in.AssetID,in.EventType=clean(in.ProjectID),clean(in.AssetID),clean(in.EventType)
 		if in.ProjectID==""||in.AssetID==""||!allowedEventTypes[in.EventType]||in.SampleCount<30||in.WindowSeconds<1||in.WindowSeconds>86400||in.ExpectedCount<0||in.DeviationFactor<1||in.DeviationFactor>100 {write(w,400,map[string]string{"error":"baseline requires a valid scope, supported event type, at least 30 samples, bounded window and deviation factor"});return}
-		_,err:=s.db.Exec(r.Context(),`INSERT INTO behavior_baselines(project_id,asset_id,event_type,sample_count,window_seconds,expected_count,deviation_factor)
+		var assetMatches bool
+		err:=s.db.QueryRow(r.Context(),"SELECT EXISTS(SELECT 1 FROM assets WHERE id=$1 AND project_id=$2)",in.AssetID,in.ProjectID).Scan(&assetMatches)
+		if err!=nil { serverError(w,err);return }
+		if !assetMatches { write(w,403,map[string]string{"error":"baseline asset must belong to the specified project"});return }
+		_,err=s.db.Exec(r.Context(),`INSERT INTO behavior_baselines(project_id,asset_id,event_type,sample_count,window_seconds,expected_count,deviation_factor)
 			VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(project_id,asset_id,event_type,window_seconds) DO UPDATE SET sample_count=EXCLUDED.sample_count,expected_count=EXCLUDED.expected_count,deviation_factor=EXCLUDED.deviation_factor,updated_at=now()`,in.ProjectID,in.AssetID,in.EventType,in.SampleCount,in.WindowSeconds,in.ExpectedCount,in.DeviationFactor)
 		if err!=nil {if isForeignKey(err){write(w,404,map[string]string{"error":"project or asset not found"});return};serverError(w,err);return}
 		write(w,201,map[string]string{"status":"baseline_saved","notice":"Baseline values are operator-supplied; verify their provenance before relying on detections."})
