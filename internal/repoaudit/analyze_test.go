@@ -5,6 +5,7 @@ import "testing"
 func TestAnalyzeReportsDependencyAndSecretSafeSignals(t *testing.T) {
 	s:=Analyze([]File{
 		{Path:"Dockerfile",Content:"FROM alpine:latest\nRUN adduser app"},
+		{Path:"package.json",Content:`{"dependencies":{"sample":"*"}}`},
 		{Path:"config.yaml",Content:"verify = false\nallow_origins: [\"*\"]"},
 		{Path:"app.go",Content:`api_key = "this-is-a-fake-long-token-value"`},
 	})
