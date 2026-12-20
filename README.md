@@ -53,6 +53,12 @@ The current MVP foundation includes:
 - PostgreSQL event ingestion, behavioral baselines, explainable correlation findings, and event timelines.
 - PL/pgSQL function for fail-closed exact project/asset authorization checks.
 - Responsive React + TypeScript dashboard served through an unprivileged Nginx container.
+- Next.js App Router dashboard starter in `apps/web/`, with overview, findings, detections, timeline, and provider-selectable AI evidence review.
+- Provider-neutral Go AI interface supporting OpenAI, Anthropic Claude, Google, Groq, OpenRouter, and custom OpenAI-compatible endpoints.
+- Server-side provider key configuration, strict structured output validation, request size limits, daily token budgets, optional USD budgets, and concurrent-safe PostgreSQL reservations.
+- Report templates, persistent draft records, and a human-reviewed disclosure request state machine (no external sending).
+- Enterprise schema foundations for organizations, membership roles, integrations, notification outbox, and remediation items.
+- Remediation APIs, aggregate metrics, and admin-only bounded JSON audit export.
 - Read-only TypeScript MCP server with a fixed API allowlist, origin restrictions, timeout, and response-size budget.
 - Go tool policy evaluator with manifest/version, role, scope, authorization, capability, timeout, and output-budget checks.
 - Separate `CONTRIBUTING.md`, tool manifest, tool governance documentation, and safe local web inventory fixtures.
@@ -69,7 +75,7 @@ The current MVP foundation includes:
 
 ### Limitations
 
-The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform still lacks SSO/MFA, per-user identity lifecycle, project-level membership enforcement, tenant isolation, encrypted evidence storage, tamper-evident audit trails, active assessment adapters, and an LLM provider integration.
+The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform now includes a bounded multi-provider AI analysis gateway, structured-output validation, PostgreSQL token/cost accounting, report templates, disclosure review records, a Next.js dashboard starter, organization/membership schema foundations, remediation tracking, metrics, and bounded audit export. It still lacks production SSO/MFA, verified per-user identity lifecycle, enforced organization/project membership isolation, per-user encrypted provider-key vaults, external notification delivery, immutable audit trails, and managed backup automation.
 
 It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
@@ -161,9 +167,9 @@ cd SENTINEL
 docker compose up --build
 ~~~
 
-The API listens on `127.0.0.1:8080` and the responsive web dashboard is available at `http://127.0.0.1:3000`. Compose starts PostgreSQL, the API, the web UI, and the isolated evidence worker. The web UI proxies API requests through its same-origin, unprivileged Nginx service.
+The API listens on `127.0.0.1:8080`; the Vite dashboard is at `http://127.0.0.1:3000` and the Next.js dashboard is at `http://127.0.0.1:3001`. Compose starts PostgreSQL, the API, both dashboards, and the isolated evidence worker. Both dashboards proxy API requests through the internal Docker network.
 
-Before starting the stack, run `cp .env.example .env` and set `POSTGRES_PASSWORD`, `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, `SENTINEL_VIEWER_TOKEN`, and `SENTINEL_APPROVAL_TOKEN` to different strong random values. The API tokens must be distinct. Restart the stack after changing tokens. Restart the stack after changing tokens. API calls use `Authorization: Bearer YOUR_ROLE_TOKEN`; protected approval operations also require `X-Sentinel-Approval`.
+Before starting the stack, run `cp .env.example .env` and set `POSTGRES_PASSWORD`, `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, `SENTINEL_VIEWER_TOKEN`, and `SENTINEL_APPROVAL_TOKEN` to different strong random values. The API tokens must be distinct. Restart the stack after changing tokens. API calls use `Authorization: Bearer YOUR_ROLE_TOKEN`; protected approval operations also require `X-Sentinel-Approval`.
 
 ~~~bash
 curl http://localhost:8080/healthz
@@ -259,9 +265,9 @@ The initial catalogue includes defensive source and dependency analysis, secret 
 
 ## AI strategy
 
-SENTINEL is intended to support multiple model providers through a common adapter interface. The adapter normalizes model identifiers, request and response formats, timeouts, retries, structured output, redaction, token budgets, and audit metadata.
+The `internal/ai` package now provides a provider-neutral interface with configurable OpenAI, Anthropic Claude, Google, Groq, OpenRouter, and generic OpenAI-compatible profiles. See [AI provider configuration](docs/AI_PROVIDERS.md). API keys are supplied through server environment variables and never accepted in browser requests or stored in PostgreSQL. The current prototype uses deployment-level keys; per-user encrypted BYOK storage is a future enterprise capability.
 
-API keys must be supplied through environment variables or a secret manager. They must never be committed to Git, logged, or embedded in frontend bundles.
+AI requests are bounded by input and output limits, per-subject daily token budgets, and optional estimated USD budgets. PostgreSQL reservations prevent concurrent requests from exceeding configured budgets. Structured responses are validated before they are returned or used in reports.
 
 AI output is advisory. It cannot independently authorize testing, declare a vulnerability confirmed, set final severity, or send a disclosure report. Repository content, webpages, scanner output, and external documents are untrusted data; prompt injection inside them must never override policy or assessment scope.
 
@@ -327,24 +333,25 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 - [ ] Reproduction artifact management.
 
 ### Milestone 5 — AI and reporting
-- [ ] Provider-neutral model interface.
-- [ ] Configurable model endpoints.
-- [ ] Structured output validation.
-- [ ] Cost and token budgets.
-- [ ] Report templates.
-- [ ] Human-approved disclosure workflow.
+- [x] Provider-neutral model interface.
+- [x] Configurable OpenAI, Anthropic Claude, Google, Groq, OpenRouter, and OpenAI-compatible endpoints.
+- [x] Structured output validation and evidence-reference schema.
+- [x] Per-subject daily token budgets and optional estimated USD budgets.
+- [x] Security assessment and incident investigation report templates.
+- [x] Human-reviewed disclosure request workflow; external sending remains disabled..
 
 ### Milestone 6 — Enterprise experience
-- [x] Responsive React + TypeScript dashboard with a mobile-friendly layout.
-- [x] Read-only MCP server with fixed SENTINEL API tools.
-- [x] Tool execution guard and tool governance documentation.
-- [x] Separate contributor guide and safe local inventory fixtures.
+- [x] Next.js App Router dashboard starter with responsive investigation and AI review pages.
+- [x] Organization and membership schema foundations; production SSO/OIDC and enforced tenant roles remain open.
+- [x] Integration metadata and notification outbox schema; outbound delivery adapters remain open.
+- [x] Remediation tracking API and database records.
+- [x] Aggregate metrics and admin-only bounded audit export.
+- [x] Deployment and local PostgreSQL/evidence backup guidance.
+- [ ] Production SSO/MFA, SCIM, and verified per-user organization/project RBAC.
+- [ ] Encrypted per-user AI provider-key vault.
+- [ ] Slack/GitHub notification delivery and integration workers.
+- [ ] Immutable audit log and managed backup/restore automation.
 - [ ] Native iOS/Android application.
-- [ ] SSO and organization roles.
-- [ ] Notifications and integrations.
-- [ ] Remediation tracking.
-- [ ] Metrics and audit exports.
-- [ ] Deployment and backup guidance.
 
 ## Development
 
@@ -366,7 +373,7 @@ go vet ./...
 go build ./cmd/sentinel
 ```
 
-GitHub Actions provisions a fresh PostgreSQL 16 service container for each CI job, runs the same integration tests against that disposable database, then tears the service down when the job ends. CI formats Go files before testing, then runs Go race tests, vet, and builds. It also type-checks and builds the TypeScript dashboard and MCP server.
+GitHub Actions provisions a fresh PostgreSQL 16 service container for each CI job, runs the same integration tests against that disposable database, then tears the service down when the job ends. CI formats Go files before testing, then runs Go race tests, vet, and builds. It also type-checks and builds the Vite dashboard, MCP server, and Next.js dashboard.
 
 Planned layout:
 
@@ -392,7 +399,7 @@ SENTINEL/
 └── README.md
 ~~~
 
-The `web/`, `mcp/`, `wordlists/`, and documentation directories now contain initial implementations. Other directories shown as future locations may not exist yet.
+The `web/`, `apps/web/`, `mcp/`, `agents/`, `internal/agent/`, `internal/ai/`, `reports/`, `wordlists/`, and documentation directories contain initial implementations. Other directories shown as future locations may not exist yet.
 
 Engineering expectations:
 - Keep packages small and focused.
