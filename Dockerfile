@@ -7,12 +7,13 @@ COPY internal ./internal
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/sentinel ./cmd/sentinel
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/sentinel-worker ./cmd/sentinel-worker
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/sentinelctl ./cmd/sentinelctl
+RUN mkdir -p /out/evidence && chown 65532:65532 /out/evidence
+
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/sentinel /sentinel
 COPY --from=build /out/sentinel-worker /sentinel-worker
 COPY --from=build /out/sentinelctl /sentinelctl
-USER root
-RUN mkdir -p /var/lib/sentinel/evidence && chown -R 65532:65532 /var/lib/sentinel
+COPY --from=build --chown=65532:65532 /out/evidence /var/lib/sentinel/evidence
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/sentinel"]
