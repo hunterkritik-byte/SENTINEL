@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+\t"strconv"
 	"strings"
 	"time"
 
@@ -111,5 +112,32 @@ func baselineHandler(s *Store) http.HandlerFunc {
 			VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(project_id,asset_id,event_type,window_seconds) DO UPDATE SET sample_count=EXCLUDED.sample_count,expected_count=EXCLUDED.expected_count,deviation_factor=EXCLUDED.deviation_factor,updated_at=now()`,in.ProjectID,in.AssetID,in.EventType,in.SampleCount,in.WindowSeconds,in.ExpectedCount,in.DeviationFactor)
 		if err!=nil {if isForeignKey(err){write(w,404,map[string]string{"error":"project or asset not found"});return};serverError(w,err);return}
 		write(w,201,map[string]string{"status":"baseline_saved","notice":"Baseline values are operator-supplied; verify their provenance before relying on detections."})
+	}
+}
+
+func eventTimelineHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter,r *http.Request) {
+		project:=strings.TrimSpace(r.URL.Query().Get("project_id"))
+		asset:=strings.TrimSpace(r.URL.Query().Get("asset_id"))
+		if project=="" { write(w,400,map[string]string{"error":"project_id query parameter is required"});return }
+		limit:=100
+		if raw:=r.URL.Query().Get("limit");raw!="" {
+			n,err:=strconv.Atoi(raw)
+			if err!=nil||n<1||n>500 { write(w,400,map[string]string{"error":"limit must be between 1 and 500"});return }
+			limit=n
+		}
+		rows,err:=s.db.Query(r.Context(),`SELECT id,asset_id,source,event_type,actor_key,resource_key,occurred_at,received_at,COALESCE(evidence_id,''),metadata
+			FROM security_events WHERE project_id=$1 AND ($2='' OR asset_id=$2) ORDER BY occurred_at DESC,id DESC LIMIT $3`,project,asset,limit)
+		if err!=nil { serverError(w,err);return };defer rows.Close()
+		out:=[]map[string]any{}
+		for rows.Next() {
+			var id,assetID,source,eventType,actor,resource,evidenceID string
+			var occurred,received time.Time
+			var metadata []byte
+			if err=rows.Scan(&id,&assetID,&source,&eventType,&actor,&resource,&occurred,&received,&evidenceID,&metadata);err!=nil { serverError(w,err);return }
+			out=append(out,map[string]any{"id":id,"asset_id":assetID,"source":source,"event_type":eventType,"actor_key":actor,"resource_key":resource,"occurred_at":occurred,"received_at":received,"evidence_id":evidenceID,"metadata":json.RawMessage(metadata)})
+		}
+		if err=rows.Err();err!=nil { serverError(w,err);return }
+		write(w,200,out)
 	}
 }
