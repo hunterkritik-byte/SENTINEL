@@ -12,9 +12,10 @@ func (a testAdapter) Descriptor()Descriptor{return a.d}
 func (a testAdapter) Analyze(context.Context,Request)(Result,error){return Result{},nil}
 func TestRegistryRequiresPinnedReadOnlyAdapter(t *testing.T){
 	r:=NewRegistry()
-	if err:=r.Register(testAdapter{Descriptor{Name:"repo-audit",Version:"1.0.0",Interface:InterfaceVersion,ArtifactDigest:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",ReadOnly:true}});err!=nil{t.Fatal(err)}
+	if err:=r.Register(testAdapter{Descriptor{Name:"repo-audit",Version:"1.0.0",Interface:InterfaceVersion,ArtifactDigest:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",ReadOnly:true}},VerifiedProvenance{digest:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",repository:"owner/repo",workflow:"owner/repo/.github/workflows/adapter-release.yml",sourceRef:"refs/tags/adapter-v1"});err!=nil{t.Fatal(err)}
 	if _,ok:=r.Get("repo-audit");!ok{t.Fatal("adapter not registered")}
-	if err:=r.Register(testAdapter{Descriptor{Name:"danger-tool",Version:"1",Interface:InterfaceVersion,ArtifactDigest:"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",ReadOnly:false}});err==nil{t.Fatal("expected non-read-only adapter rejection")}
+	if err:=r.Register(testAdapter{Descriptor{Name:"danger-tool",Version:"1",Interface:InterfaceVersion,ArtifactDigest:"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",ReadOnly:false}},VerifiedProvenance{});err==nil{t.Fatal("expected non-read-only adapter rejection")}
+	if err:=r.Register(testAdapter{Descriptor{Name:"unsigned-tool",Version:"1",Interface:InterfaceVersion,ArtifactDigest:"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",ReadOnly:true}},VerifiedProvenance{});err==nil{t.Fatal("expected unsigned adapter rejection")}
 }
 func TestArtifactDigestVerification(t *testing.T){
 	artifact:=[]byte("trusted read-only adapter")
