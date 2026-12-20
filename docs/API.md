@@ -44,7 +44,7 @@ OIDC sessions are intentionally restricted to `GET /api/v1/session` and their ow
 
 ## Per-user AI provider key vault
 
-- POST /api/v1/keys with {"provider":"openai","key":"..."} stores an authenticated encrypted key for the current principal.
+- POST /api/v1/keys with {"provider":"openai","key":"..."} stores an authenticated encrypted key for the current verified OIDC identity. Legacy shared-role bearer tokens are rejected for vault endpoints.
 - GET /api/v1/keys returns provider and last-four metadata only.
 - DELETE /api/v1/keys/{provider} removes the current principal's key.
 - Configure SENTINEL_VAULT_MASTER_KEY as base64-encoded 32-byte key material from a deployment secret manager. AES-256-GCM associated data binds ciphertext to both user subject and provider. Keys are never returned by the API. AI analysis uses a user's stored key when one exists, otherwise the existing server-level provider configuration.
