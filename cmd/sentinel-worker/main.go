@@ -23,7 +23,7 @@ func main() {
 	root:=os.Getenv("SENTINEL_EVIDENCE_DIR");if root==""{root="./data/evidence"}
 	r:=worker.Runner{DB:db,EvidenceRoot:root}
 	log.Print("SENTINEL worker started; metadata-only mode")
-	ticker:=time.NewTicker(r.PollInterval);defer ticker.Stop()
+	ticker:=time.NewTicker(2*time.Second);defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done(): log.Print("worker stopped");return
