@@ -53,3 +53,21 @@ jobs:
           go build -trimpath -o dist/sentinel ./cmd/sentinel
           go build -trimpath -o dist/sentinelctl ./cmd/sentinelctl
           go build -trimpath -o dist/sentinel-worker ./cmd/sentinel-worker
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check and build web dashboard
+        working-directory: web
+        run: |
+          npm install --no-audit --no-fund
+          npm run check
+          npm run build
+
+      - name: Check and build MCP server
+        working-directory: mcp
+        run: |
+          npm install --no-audit --no-fund
+          npm run check
+          npm run build
