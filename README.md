@@ -168,7 +168,7 @@ gofmt -w ./cmd
 
 ## API reference
 
-The current prototype exposes a small JSON API backed by PostgreSQL. It is unauthenticated; use it only on a trusted local development machine.
+The API is backed by persistent PostgreSQL storage and requires a bearer API token for every route except `/healthz`. Role tokens are configured with `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, and `SENTINEL_VIEWER_TOKEN`; token hashes and role assignments are stored in PostgreSQL. Admin can perform all operations, analysts can read and create core records and ingest telemetry, and viewers are read-only. Sensitive authorization, evidence and job actions still require the separate `X-Sentinel-Approval` credential. This is environment-provisioned role authentication, not SSO or a user self-service identity system.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -178,7 +178,7 @@ The current prototype exposes a small JSON API backed by PostgreSQL. It is unaut
 | GET | /api/v1/assets | List assets |
 | POST | /api/v1/assets | Register an asset |
 | GET | /api/v1/findings | List findings |\n| POST | /api/v1/agent/chat | Server-side policy guidance (no model call) |\n| POST | /api/v1/agent/plan | Authorization-scoped, non-executing multi-agent plan |
-| POST | /api/v1/findings | Create a finding |
+| POST | /api/v1/findings | Create a finding |\n| POST | /api/v1/events | Ingest an authorized, redacted telemetry event |\n| GET | /api/v1/detections?project_id=ID | List explainable detection findings |\n| POST | /api/v1/baselines | Configure a reviewed behavioral baseline (admin) |
 
 Create a project:
 
@@ -561,3 +561,28 @@ docker compose logs -f sentinel-worker
 ~~~
 
 The API and worker are separate containers built from the same image. The worker has a read-only root filesystem, dropped Linux capabilities, no-new-privileges, and a read-only evidence mount. These are useful baseline controls, not a substitute for hardened container isolation, seccomp/AppArmor policy, resource quotas, and an explicit egress-deny network policy.
+
+
+## API authentication and roles
+
+Every API request except `GET /healthz` requires:
+
+```http
+Authorization: Bearer YOUR_ROLE_TOKEN
+```
+
+Configure distinct random values for `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, and `SENTINEL_VIEWER_TOKEN` in the server environment. At startup, SENTINEL stores SHA-256 token hashes and their roles in PostgreSQL; raw tokens are not stored. Admin has full API access, analyst can read and create project/asset/finding records and submit authorized telemetry, and viewer can read. Authorization, evidence upload, job creation/approval, and agent-plan operations additionally require the separate `X-Sentinel-Approval` development approval credential. Rotate tokens by changing the environment value and restarting the API; disabled or removed token hashes can be revoked directly by an administrator in PostgreSQL.
+
+This is a small environment-provisioned RBAC layer, not production SSO, MFA, per-user sessions, or a complete organization/tenant membership system. Do not expose the prototype publicly.
+
+## Agentic Activity Detection Engine
+
+The first explainable detection milestone stores telemetry, baselines, and findings in PostgreSQL. It accepts only a narrow allowlist of event types and requires a current authorization record bound to the exact project and asset. Supply redacted telemetry from systems you own or are authorized to investigate; do not submit credentials, customer content, or unnecessary personal data.
+
+`POST /api/v1/events` accepts one event with an event ID, project, asset, authorization ID, source, event type, actor/resource pseudonyms, timestamp, optional evidence ID, and bounded metadata. The engine currently correlates:
+- unusual short-window activity bursts by actor and event type;
+- an identity permission-change event followed by resource access by the same actor within five minutes.
+
+`POST /api/v1/baselines` lets an administrator store a reviewed baseline with at least 30 samples, a bounded time window, expected count, and deviation factor. Baseline provenance is operator-supplied and must be reviewed; a poisoned baseline can reduce detection quality. When no usable baseline exists, burst detection uses a conservative fixed threshold and reports low confidence.
+
+`GET /api/v1/detections?project_id=...` returns rationale, confidence, event IDs, evidence IDs, and first/last timestamps. These are explainable anomaly signals, not proof of compromise or attribution to a named framework. Findings are advisory and require human review. The engine does not perform response actions, scan targets, or execute commands.
