@@ -81,6 +81,7 @@ func newHandler(s *Store)http.Handler{
   if isForeignKey(err){write(w,http.StatusNotFound,map[string]string{"error":"project not found"});return};if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"finding id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,f)
  })
  mux.HandleFunc("POST /api/v1/agent/chat", agentChatHandler())
+	mux.HandleFunc("POST /api/v1/agent/plan", agentPlanHandler(s))
  mux.HandleFunc("POST /api/v1/authorizations", authorizationHandler(s))
  mux.HandleFunc("POST /api/v1/authorizations/{id}/revoke", revokeAuthorizationHandler(s))
  mux.HandleFunc("POST /api/v1/jobs", jobHandler(s))
