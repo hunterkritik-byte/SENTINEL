@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import {
-  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, Bell, CheckCircle2,
+  Activity, AlertTriangle, ArrowUpRight, Bell,
   ChevronDown, CircleHelp, Command, Database, Fingerprint, Gauge, LayoutDashboard,
   LockKeyhole, LogOut, Menu, Search, Shield, ShieldCheck, Sparkles, X
 } from "lucide-react";
@@ -74,7 +75,7 @@ export default function App() {
     [e.id, e.event_type, e.actor_key, e.resource_key, e.source].join(" ").toLowerCase().includes(query.toLowerCase())
   ), [events, query]);
 
-  const signIn = async (event: React.FormEvent) => {
+  const signIn = async (event: FormEvent) => {
     event.preventDefault();
     if (!draft.trim()) return;
     setToken(draft.trim());
@@ -135,7 +136,7 @@ export default function App() {
   </div>;
 }
 
-function NavItem({icon,label,count,active,onClick}:{icon:React.ReactNode;label:string;count?:number;active:boolean;onClick:()=>void}) {
+function NavItem({icon,label,count,active,onClick}:{icon:ReactNode;label:string;count?:number;active:boolean;onClick:()=>void}) {
   return <button className={`nav-item ${active?"active":""}`} onClick={onClick}>{icon}<span>{label}</span>{count!==undefined&&<b>{count}</b>}</button>;
 }
 function pageTitle(page:Page){return ({overview:"Overview",detections:"Detections",timeline:"Event timeline",findings:"Findings"})[page];}
