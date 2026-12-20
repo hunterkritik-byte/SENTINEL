@@ -216,6 +216,14 @@ The API is backed by persistent PostgreSQL storage and requires a bearer API tok
 | POST | /api/v1/events | Ingest an authorized, redacted telemetry event |
 | GET | /api/v1/detections?project_id=ID | List explainable detection findings |
 | POST | /api/v1/baselines | Configure a reviewed behavioral baseline (admin) |
+| POST | /api/v1/agent/analyze | Bounded provider-neutral AI evidence review |
+| POST | /api/v1/reports | Create a report draft |
+| POST | /api/v1/disclosures | Request human-reviewed disclosure |
+| POST | /api/v1/disclosures/{id}/review | Admin disclosure review; no external sending |
+| GET | /api/v1/metrics | Aggregate platform metrics |
+| GET | /api/v1/audit/export | Admin-only bounded audit JSON export |
+| GET/POST | /api/v1/remediations | List or create remediation work |
+| PATCH | /api/v1/remediations/{id} | Update remediation status and notes |
 
 Create a project:
 
