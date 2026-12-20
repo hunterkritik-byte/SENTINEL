@@ -71,7 +71,7 @@ func newHandler(s *Store)http.Handler{
  mux.HandleFunc("POST /api/v1/keys",providerKeyHandler(s))
  mux.HandleFunc("DELETE /api/v1/keys/{provider}",providerKeyHandler(s))
  mux.HandleFunc("GET /api/v1/projects",func(w http.ResponseWriter,r *http.Request){
-  rows,err:=s.db.Query(r.Context(),"SELECT id,name,owner,created_at FROM projects ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
+  p:=principalFromContext(r.Context()); rows,err:=s.db.Query(r.Context(),`SELECT p.id,p.name,p.owner,p.created_at FROM projects p WHERE ($1='' OR EXISTS(SELECT 1 FROM project_organizations po WHERE po.project_id=p.id AND po.organization_id=$1)) ORDER BY p.created_at,p.id`,p.OrganizationID);if err!=nil{serverError(w,err);return};defer rows.Close()
   out:=[]Project{};for rows.Next(){var p Project;if err=rows.Scan(&p.ID,&p.Name,&p.Owner,&p.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,p)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
  })
  mux.HandleFunc("POST /api/v1/projects",func(w http.ResponseWriter,r *http.Request){
@@ -79,7 +79,7 @@ func newHandler(s *Store)http.Handler{
   in.ID=clean(in.ID);in.Name=strings.TrimSpace(in.Name);in.Owner=strings.TrimSpace(in.Owner)
   if in.ID==""||in.Name==""||in.Owner==""{write(w,http.StatusBadRequest,map[string]string{"error":"id, name and owner are required"});return}
   var p Project;err:=s.db.QueryRow(r.Context(),"INSERT INTO projects(id,name,owner) VALUES($1,$2,$3) RETURNING id,name,owner,created_at",in.ID,in.Name,in.Owner).Scan(&p.ID,&p.Name,&p.Owner,&p.CreatedAt)
-  if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"project id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,p)
+  if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"project id already exists"});return};if err!=nil{serverError(w,err);return}; principal:=principalFromContext(r.Context());if principal.OrganizationID!=""{if _,err=s.db.Exec(r.Context(),"INSERT INTO project_organizations(project_id,organization_id) VALUES($1,$2)",p.ID,principal.OrganizationID);err!=nil{_,_=s.db.Exec(r.Context(),"DELETE FROM projects WHERE id=$1",p.ID);serverError(w,err);return}};write(w,http.StatusCreated,p)
  })
  mux.HandleFunc("GET /api/v1/assets",func(w http.ResponseWriter,r *http.Request){
   rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,kind,value,\"authorization\",created_at FROM assets ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
@@ -93,7 +93,7 @@ func newHandler(s *Store)http.Handler{
   if isForeignKey(err){write(w,http.StatusNotFound,map[string]string{"error":"project not found"});return};if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"asset id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,a)
  })
  mux.HandleFunc("GET /api/v1/findings",func(w http.ResponseWriter,r *http.Request){
-  rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,title,status,evidence,created_at FROM findings ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
+  rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,title,status,evidence,created_at FROM findings WHERE ($1='' OR project_id=$1) ORDER BY created_at,id",r.URL.Query().Get("project_id"));if err!=nil{serverError(w,err);return};defer rows.Close()
   out:=[]Finding{};for rows.Next(){var f Finding;if err=rows.Scan(&f.ID,&f.ProjectID,&f.Title,&f.Status,&f.Evidence,&f.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,f)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
  })
  mux.HandleFunc("POST /api/v1/findings",func(w http.ResponseWriter,r *http.Request){
