@@ -76,6 +76,7 @@ func newHandler(s *Store)http.Handler{
   err:=s.db.QueryRow(r.Context(),"INSERT INTO findings(id,project_id,title,status,evidence) VALUES($1,$2,$3,$4,$5) RETURNING id,project_id,title,status,evidence,created_at",f.ID,f.ProjectID,f.Title,f.Status,f.Evidence).Scan(&f.ID,&f.ProjectID,&f.Title,&f.Status,&f.Evidence,&f.CreatedAt)
   if isForeignKey(err){write(w,http.StatusNotFound,map[string]string{"error":"project not found"});return};if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"finding id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,f)
  })
+ mux.HandleFunc("POST /api/v1/agent/chat", agentChatHandler())
  mux.Handle("/", dashboardHandler())
  return withHeaders(mux)
 }
