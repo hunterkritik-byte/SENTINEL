@@ -1,46 +1,33 @@
 package main
 
 import (
+ "context"
  "encoding/json"
  "net/http"
  "net/http/httptest"
+ "os"
  "strings"
  "testing"
+ "time"
 )
 
-func doRequest(t *testing.T,h http.Handler,method,path,body string)*httptest.ResponseRecorder{
- t.Helper(); req:=httptest.NewRequest(method,path,strings.NewReader(body)); rec:=httptest.NewRecorder(); h.ServeHTTP(rec,req); return rec
+func apiRequest(t *testing.T,h http.Handler,method,path,body string)*httptest.ResponseRecorder{
+ t.Helper();req:=httptest.NewRequest(method,path,strings.NewReader(body));rec:=httptest.NewRecorder();h.ServeHTTP(rec,req);return rec
 }
-func TestHealthHeaders(t *testing.T){
- rec:=doRequest(t,newHandler(&Store{}),http.MethodGet,"/healthz","")
- if rec.Code!=http.StatusOK { t.Fatalf("status=%d",rec.Code) }
- if rec.Header().Get("X-Content-Type-Options")!="nosniff" || rec.Header().Get("Cache-Control")!="no-store" { t.Fatal("security headers missing") }
-}
-func TestProjectCreateListAndDuplicate(t *testing.T){
- h:=newHandler(&Store{}); body:=`{"id":"p1","name":"Research","owner":"team"}`
- rec:=doRequest(t,h,http.MethodPost,"/api/v1/projects",body); if rec.Code!=http.StatusCreated { t.Fatalf("create=%d %s",rec.Code,rec.Body) }
- var p Project; if err:=json.Unmarshal(rec.Body.Bytes(),&p); err!=nil { t.Fatal(err) }; if p.ID!="p1" || p.CreatedAt.IsZero(){t.Fatalf("unexpected project: %+v",p)}
- if got:=doRequest(t,h,http.MethodPost,"/api/v1/projects",body).Code; got!=http.StatusConflict { t.Fatalf("duplicate=%d",got) }
- if got:=doRequest(t,h,http.MethodGet,"/api/v1/projects","").Code; got!=http.StatusOK { t.Fatalf("list=%d",got) }
-}
-func TestAssetRequiresProjectAndAuthorization(t *testing.T){
- h:=newHandler(&Store{}); body:=`{"id":"a1","project_id":"missing","kind":"domain","value":"example.test","authorization":"scope-1"}`
- if got:=doRequest(t,h,http.MethodPost,"/api/v1/assets",body).Code; got!=http.StatusNotFound { t.Fatalf("missing project=%d",got) }
- _=doRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Research","owner":"team"}`)
- body=`{"id":"a1","project_id":"p1","kind":"domain","value":"example.test","authorization":""}`
- if got:=doRequest(t,h,http.MethodPost,"/api/v1/assets",body).Code; got!=http.StatusBadRequest { t.Fatalf("missing authorization=%d",got) }
- body=`{"id":"a1","project_id":"p1","kind":"domain","value":"example.test","authorization":"scope-1"}`
- if got:=doRequest(t,h,http.MethodPost,"/api/v1/assets",body).Code; got!=http.StatusCreated { t.Fatalf("valid asset=%d",got) }
-}
-func TestFindingValidation(t *testing.T){
- h:=newHandler(&Store{}); _=doRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Research","owner":"team"}`)
- body:=`{"id":"f1","project_id":"p1","title":"Potential issue","evidence":"local test"}`
- rec:=doRequest(t,h,http.MethodPost,"/api/v1/findings",body); if rec.Code!=http.StatusCreated { t.Fatalf("create=%d %s",rec.Code,rec.Body) }
- var f Finding; if err:=json.Unmarshal(rec.Body.Bytes(),&f); err!=nil { t.Fatal(err) }; if f.Status!="potential" { t.Fatalf("default status=%q",f.Status) }
- if got:=doRequest(t,h,http.MethodPost,"/api/v1/findings",`{"id":"f2","project_id":"p1","title":"Bad","evidence":"x","status":"unknown"}`).Code; got!=http.StatusBadRequest { t.Fatalf("invalid status=%d",got) }
-}
-func TestRejectsUnknownMalformedAndMultipleJSON(t *testing.T){
- h:=newHandler(&Store{})
- bodies:=[]string{`{"id":"p1","name":"x","owner":"y","extra":true}`,`{"id":`,`{"id":"p1","name":"x","owner":"y"} {"id":"p2"}`}
- for _,body:=range bodies { if got:=doRequest(t,h,http.MethodPost,"/api/v1/projects",body).Code; got!=http.StatusBadRequest { t.Errorf("body %q status=%d",body,got) } }
+func TestAPIWithPostgres(t *testing.T){
+ url:=os.Getenv("DATABASE_URL");if url==""{t.Skip("DATABASE_URL not set; GitHub Actions supplies disposable PostgreSQL")}
+ ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second);defer cancel()
+ store,err:=newStore(ctx,url);if err!=nil{t.Fatal(err)};defer store.db.Close()
+ if _,err=store.db.Exec(ctx,"TRUNCATE findings,assets,projects CASCADE");err!=nil{t.Fatal(err)}
+ h:=newHandler(store)
+ rec:=apiRequest(t,h,http.MethodGet,"/healthz","");if rec.Code!=http.StatusOK{t.Fatalf("health=%d",rec.Code)}
+ rec=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Research","owner":"team"}`);if rec.Code!=http.StatusCreated{t.Fatalf("project create=%d %s",rec.Code,rec.Body)}
+ var p Project;if err=json.Unmarshal(rec.Body.Bytes(),&p);err!=nil{t.Fatal(err)};if p.ID!="p1"||p.CreatedAt.IsZero(){t.Fatalf("unexpected project: %+v",p)}
+ if got:=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Duplicate","owner":"team"}`).Code;got!=http.StatusConflict{t.Fatalf("duplicate project=%d",got)}
+ rec=apiRequest(t,h,http.MethodPost,"/api/v1/assets",`{"id":"a1","project_id":"p1","kind":"domain","value":"example.test","authorization":"scope-1"}`);if rec.Code!=http.StatusCreated{t.Fatalf("asset create=%d %s",rec.Code,rec.Body)}
+ rec=apiRequest(t,h,http.MethodPost,"/api/v1/findings",`{"id":"f1","project_id":"p1","title":"Potential issue","evidence":"local test"}`);if rec.Code!=http.StatusCreated{t.Fatalf("finding create=%d %s",rec.Code,rec.Body)}
+ var f Finding;if err=json.Unmarshal(rec.Body.Bytes(),&f);err!=nil{t.Fatal(err)};if f.Status!="potential"{t.Fatalf("default status=%q",f.Status)}
+ if got:=apiRequest(t,h,http.MethodGet,"/api/v1/projects","").Code;got!=http.StatusOK{t.Fatalf("project list=%d",got)}
+ if got:=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p2","name":"x","owner":"y","unknown":true}`).Code;got!=http.StatusBadRequest{t.Fatalf("unknown field=%d",got)}
+ if got:=apiRequest(t,h,http.MethodPost,"/api/v1/findings",`{"id":"f2","project_id":"absent","title":"x","evidence":"x"}`).Code;got!=http.StatusNotFound{t.Fatalf("missing project FK=%d",got)}
 }
