@@ -42,7 +42,7 @@ func correlateFindingsHandler(s *Store) http.HandlerFunc {
 			a,b:=in.FindingID,id;if a>b{a,b=b,a}
 			cid:="corr-"+hashText(a+"\x00"+b)[:24]
 			rationale:="Deterministic token overlap across finding title and evidence text. This is a review suggestion, not an automatic merge."
-			_,err=s.db.Exec(r.Context(),`INSERT INTO finding_correlations(id,project_id,source_finding_id,candidate_finding_id,similarity,rationale) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(source_finding_id,candidate_finding_id) DO NOTHING`,cid,project,in.FindingID,id,score,rationale)
+			_,err=s.db.Exec(r.Context(),`INSERT INTO finding_correlations(id,project_id,source_finding_id,candidate_finding_id,similarity,rationale) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(source_finding_id,candidate_finding_id) DO NOTHING`,cid,project,a,b,score,rationale)
 			if err!=nil{serverError(w,err);return}
 			out=append(out,suggestion{ID:cid,Candidate:id,Similarity:score,Rationale:rationale})
 		}
