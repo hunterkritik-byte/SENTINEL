@@ -82,6 +82,7 @@ func newHandler(s *Store)http.Handler{
  })
  mux.HandleFunc("POST /api/v1/agent/chat", agentChatHandler())
  mux.HandleFunc("POST /api/v1/authorizations", authorizationHandler(s))
+ mux.HandleFunc("POST /api/v1/authorizations/{id}/revoke", revokeAuthorizationHandler(s))
  mux.HandleFunc("POST /api/v1/jobs", jobHandler(s))
  mux.HandleFunc("POST /api/v1/jobs/{id}/approve", approveJobHandler(s))
  mux.HandleFunc("POST /api/v1/evidence", evidenceUploadHandler(s))
