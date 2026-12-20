@@ -12,7 +12,7 @@ import (
 )
 
 func apiRequest(t *testing.T,h http.Handler,method,path,body string)*httptest.ResponseRecorder{
- t.Helper();req:=httptest.NewRequest(method,path,strings.NewReader(body));rec:=httptest.NewRecorder();h.ServeHTTP(rec,req);return rec
+ t.Helper();req:=httptest.NewRequest(method,path,strings.NewReader(body));if token:=os.Getenv("SENTINEL_APPROVAL_TOKEN");token!=""{req.Header.Set("X-Sentinel-Approval",token)};rec:=httptest.NewRecorder();h.ServeHTTP(rec,req);return rec
 }
 func TestAPIWithPostgres(t *testing.T){
  url:=os.Getenv("DATABASE_URL");if url==""{t.Skip("DATABASE_URL not set; GitHub Actions supplies disposable PostgreSQL")}
