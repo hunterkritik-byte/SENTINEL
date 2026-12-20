@@ -43,6 +43,8 @@ jobs:
         run: go mod tidy
       - name: Format Go source
         run: find . -name '*.go' -type f -print0 | xargs -0 gofmt -w
+      - name: Focused AI and authorization tests
+        run: go test ./internal/ai ./internal/auth
       - name: Test with race detector and coverage
         run: go test -race -cover ./...
       - name: Static analysis
