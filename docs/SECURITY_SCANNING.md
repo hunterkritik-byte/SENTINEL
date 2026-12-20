@@ -49,3 +49,8 @@ The verifier invokes `gh attestation verify` with the exact certificate identity
 ## Scope and limits
 
 These controls add SCA, SAST, IaC scanning, and build provenance gates; they are not a certification of complete security coverage. Current checks do not replace manual review, dynamic application testing, threat modeling, lockfile review, SBOM retention, signed dependency verification, or environment-specific cloud policy validation. Adapter attestation verifies origin and build provenance, not that the adapter is safe; the read-only/no-network contract and code review remain required.
+
+
+## Defensive multi-agent orchestration
+
+`internal/orchestrator` creates bounded dependency-aware plans for inventory, source, dependency and configuration review, human evidence validation, and reporting. The plan package is deterministic and read-only. It does not run commands or network probes. Human approval is required before validation and reporting intents.
