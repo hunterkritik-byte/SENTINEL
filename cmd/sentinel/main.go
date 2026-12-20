@@ -55,6 +55,7 @@ func newHandler(s *Store)http.Handler{
  mux.HandleFunc("GET /api/v1/session",func(w http.ResponseWriter,r *http.Request){ p:=principalFromContext(r.Context()); write(w,http.StatusOK,map[string]string{"subject":p.Subject,"role":string(p.Role)}) })
  mux.HandleFunc("GET /api/v1/audit/verify",func(w http.ResponseWriter,r *http.Request){ ok,seq,err:=verifyImmutableAuditChain(r.Context(),s);if err!=nil{serverError(w,err);return};if !ok{write(w,http.StatusConflict,map[string]any{"valid":false,"verified_entries":seq});return};write(w,http.StatusOK,map[string]any{"valid":true,"verified_entries":seq}) })
  mux.HandleFunc("POST /api/v1/findings/correlate",correlateFindingsHandler(s))
+ mux.HandleFunc("POST /api/v1/notifications",notificationEnqueueHandler(s))
  mux.HandleFunc("POST /api/v1/correlations/{id}/review",correlationReviewHandler(s))
  mux.HandleFunc("GET /api/v1/fixtures",safeFixtureHandler(s))
  mux.HandleFunc("POST /api/v1/fixtures",safeFixtureHandler(s))
