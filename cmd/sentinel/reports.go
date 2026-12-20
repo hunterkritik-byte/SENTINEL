@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+ "math"
 	"net/http"
 	"os"
 	"strconv"
@@ -102,4 +103,4 @@ func disclosureReviewHandler(s *Store) http.HandlerFunc {
 
 func envInt(name string, fallback int) int { v,err:=strconv.Atoi(os.Getenv(name));if err!=nil||v<=0{return fallback};return v }
 func principalFromContext(ctx context.Context) auth.Principal { p,_:=ctx.Value(principalKey{}).(auth.Principal);return p }
-func envFloat(name string,fallback float64) float64 { v,err:=strconv.ParseFloat(os.Getenv(name),64);if err!=nil||v<0{return fallback};return v }
+func envFloat(name string,fallback float64) float64 { v,err:=strconv.ParseFloat(os.Getenv(name),64);if err!=nil||v<0||math.IsNaN(v)||math.IsInf(v,0){return fallback};return v }
