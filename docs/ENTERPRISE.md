@@ -47,3 +47,19 @@ The six workstreams are sequenced and gated in [recursive-self-improvement.md](.
 6. Isolated Go-managed specialist runtime, initially read-only and fixture-backed.
 
 These are target requirements, not claims that production implementations already exist. Do not deploy the prototype as a multi-tenant service until identity and tenant-isolation tests pass.
+
+### OIDC organization membership bootstrap
+
+OIDC login does not auto-create organization memberships. An administrator must first create the organization and explicitly bind the verified identity to it. After the user completes one successful identity login (which records the issuer/subject pair), an administrator can inspect the identity and provision membership using a controlled database-admin session:
+
+```sql
+SELECT id, issuer, subject, email, email_verified
+FROM oidc_identities
+ORDER BY last_login_at DESC;
+
+-- Replace both values with reviewed identifiers from the rows above.
+INSERT INTO organization_members(organization_id, subject, role, status)
+VALUES ('org-id', 'oidc-identity-id', 'viewer', 'active');
+```
+
+Use only `org_admin`, `security_analyst`, or `viewer` membership roles. Membership changes are authoritative in PostgreSQL and are re-read by Go on each authenticated request. Do not grant membership based on an unverified email address.
