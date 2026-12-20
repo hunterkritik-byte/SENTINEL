@@ -87,7 +87,7 @@ func mustJSON(v any) string { b,err:=json.Marshal(v); if err!=nil { panic(err) }
 func revokeAuthorizationHandler(s *Store) http.HandlerFunc {
  return func(w http.ResponseWriter,r *http.Request) {
   if !requireApprovalToken(w,r){return}
-  id:=strings.TrimPrefix(r.URL.Path,"/api/v1/authorizations/")
+  id:=r.PathValue("id")
   tag,err:=s.db.Exec(r.Context(),"UPDATE authorizations SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL",id)
   if err!=nil{serverError(w,err);return}
   if tag.RowsAffected()==0{write(w,http.StatusNotFound,map[string]string{"error":"authorization not found or already revoked"});return}
