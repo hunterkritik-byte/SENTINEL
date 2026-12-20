@@ -42,6 +42,12 @@ func eventIngestHandler(s *Store) http.HandlerFunc {
 		err:=s.db.QueryRow(r.Context(),`SELECT EXISTS(SELECT 1 FROM authorizations WHERE id=$1 AND project_id=$2 AND asset_id=$3 AND revoked_at IS NULL AND expires_at>now())`,in.AuthorizationID,in.ProjectID,in.AssetID).Scan(&authorized)
 		if err!=nil { serverError(w,err); return }
 		if !authorized { write(w,403,map[string]string{"error":"current authorization must match exact project and asset"}); return }
+		if in.EvidenceID!="" {
+			var evidenceMatches bool
+			err=s.db.QueryRow(r.Context(),"SELECT EXISTS(SELECT 1 FROM evidence_objects WHERE id=$1 AND project_id=$2)",in.EvidenceID,in.ProjectID).Scan(&evidenceMatches)
+			if err!=nil { serverError(w,err); return }
+			if !evidenceMatches { write(w,404,map[string]string{"error":"evidence not found in project"}); return }
+		}
 		metadata,err:=json.Marshal(in.Metadata); if err!=nil { write(w,400,map[string]string{"error":"invalid metadata"}); return }
 		_,err=s.db.Exec(r.Context(),`INSERT INTO security_events(id,project_id,asset_id,source,event_type,actor_key,resource_key,occurred_at,metadata,evidence_id)
 			VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,NULLIF($10,''))`,in.ID,in.ProjectID,in.AssetID,in.Source,in.Type,in.Actor,in.Resource,in.OccurredAt,metadata,in.EvidenceID)
