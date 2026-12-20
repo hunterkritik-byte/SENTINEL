@@ -28,8 +28,12 @@ func newStore(ctx context.Context,url string)(*Store,error){
  cfg,err:=pgxpool.ParseConfig(url);if err!=nil{return nil,err};cfg.MaxConns=5
  db,err:=pgxpool.NewWithConfig(ctx,cfg);if err!=nil{return nil,err}
  if err=db.Ping(ctx);err!=nil{db.Close();return nil,err}
- migration,err:=migrationFiles.ReadFile("migrations/001_init.sql");if err!=nil{db.Close();return nil,err}
- if _,err=db.Exec(ctx,string(migration));err!=nil{db.Close();return nil,err}
+ entries,err:=migrationFiles.ReadDir("migrations");if err!=nil{db.Close();return nil,err}
+ for _,entry:=range entries {
+  if entry.IsDir() || !strings.HasSuffix(entry.Name(),".sql") { continue }
+  migration,readErr:=migrationFiles.ReadFile("migrations/"+entry.Name());if readErr!=nil{db.Close();return nil,readErr}
+  if _,execErr:=db.Exec(ctx,string(migration));execErr!=nil{db.Close();return nil,execErr}
+ }
  return &Store{db:db},nil
 }
 func main(){
