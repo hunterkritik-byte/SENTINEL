@@ -79,8 +79,9 @@ func disclosureRequestHandler(s *Store) http.HandlerFunc {
 		in.ID,in.ReportID,in.Recipient,in.Channel=clean(in.ID),clean(in.ReportID),strings.TrimSpace(in.Recipient),clean(in.Channel)
 		if in.ID==""||in.ReportID==""||in.Recipient==""||(in.Channel!="vendor_portal"&&in.Channel!="email"&&in.Channel!="private_program"){write(w,400,map[string]string{"error":"invalid disclosure request"});return}
 		p:=principalFromContext(r.Context())
-		_,err:=s.db.Exec(r.Context(),"INSERT INTO disclosure_reviews(id,report_id,requested_by,recipient,channel) SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM report_drafts WHERE id=$2 AND status IN ('draft','in_review'))",in.ID,in.ReportID,p.Subject,in.Recipient,in.Channel)
-		if err!=nil{serverError(w,err);return}
+		tag,err:=s.db.Exec(r.Context(),"INSERT INTO disclosure_reviews(id,report_id,requested_by,recipient,channel) SELECT $1,$2,$3,$4,$5 WHERE EXISTS(SELECT 1 FROM report_drafts WHERE id=$2 AND status IN ('draft','in_review'))",in.ID,in.ReportID,p.Subject,in.Recipient,in.Channel)
+		if err!=nil{if isUnique(err){write(w,409,map[string]string{"error":"disclosure request ID already exists"});return};serverError(w,err);return}
+		if tag.RowsAffected()==0 { write(w,404,map[string]string{"error":"report draft not found or not eligible for review"});return }
 		write(w,202,map[string]string{"id":in.ID,"status":"pending","notice":"No message was sent. Independent admin approval is required before disclosure."})
 	}
 }
@@ -88,14 +89,14 @@ func disclosureRequestHandler(s *Store) http.HandlerFunc {
 func disclosureReviewHandler(s *Store) http.HandlerFunc {
 	return func(w http.ResponseWriter,r *http.Request) {
 		if !requireApprovalToken(w,r){return}
-		var in struct { Approved bool `json:"approved"`; Reviewer string `json:"reviewer"` }
-		if !decode(w,r,&in){return};in.Reviewer=clean(in.Reviewer)
-		if in.Reviewer==""{write(w,400,map[string]string{"error":"reviewer is required"});return}
+		var in struct { Approved bool `json:"approved"` }
+		if !decode(w,r,&in){return}
 		id:=r.PathValue("id")
+		reviewer:=principalFromContext(r.Context()).Subject
 		status:="rejected";if in.Approved{status="approved"}
-		tag,err:=s.db.Exec(r.Context(),"UPDATE disclosure_reviews SET status=$2,reviewer=$3,reviewed_at=now() WHERE id=$1 AND status='pending'",id,status,in.Reviewer)
+		tag,err:=s.db.Exec(r.Context(),"UPDATE disclosure_reviews SET status=$2,reviewer=$3,reviewed_at=now() WHERE id=$1 AND status='pending'",id,status,reviewer)
 		if err!=nil{serverError(w,err);return};if tag.RowsAffected()==0{write(w,409,map[string]string{"error":"disclosure request not pending"});return}
-		write(w,200,map[string]string{"id":id,"status":status,"notice":"Approval records review only; SENTINEL does not send external communications."})
+		write(w,200,map[string]string{"id":id,"status":status,"reviewed_by":reviewer,"notice":"Approval records review only; SENTINEL does not send external communications."})
 	}
 }
 
