@@ -52,11 +52,13 @@ func aiAnalyzeHandler(s *Store) http.HandlerFunc {
 		if err!=nil { _,_=s.db.Exec(r.Context(),"DELETE FROM ai_budget_reservations WHERE id=$1",reservationID);write(w,502,map[string]string{"error":"AI provider request failed"});return }
 		parsed,err:=ai.ParseAnalysis(result.Text)
 		if err!=nil { _,_=s.db.Exec(r.Context(),"DELETE FROM ai_budget_reservations WHERE id=$1",reservationID);write(w,502,map[string]string{"error":"AI response failed structured-output validation"});return }
-		actualCost:=float64(result.InputTokens)*inputRate/1000+float64(result.OutputTokens)*outputRate/1000
+		recordedInput,recordedOutput:=result.InputTokens,result.OutputTokens
+        if recordedInput<=0 { recordedInput=estimatedInput };if recordedOutput<=0 { recordedOutput=maxTokens }
+        actualCost:=float64(recordedInput)*inputRate/1000+float64(recordedOutput)*outputRate/1000
         usageTx,txErr:=s.db.Begin(r.Context());if txErr!=nil{_,_=s.db.Exec(r.Context(),"DELETE FROM ai_budget_reservations WHERE id=$1",reservationID);serverError(w,txErr);return}
-        if _,txErr=usageTx.Exec(r.Context(),"DELETE FROM ai_budget_reservations WHERE id=$1",reservationID);txErr==nil { _,txErr=usageTx.Exec(r.Context(),"INSERT INTO ai_usage(subject,provider,model,input_tokens,output_tokens,estimated_cost_usd) VALUES($1,$2,$3,$4,$5,$6)",principal.Subject,result.Provider,result.Model,result.InputTokens,result.OutputTokens,actualCost) }
+        if _,txErr=usageTx.Exec(r.Context(),"DELETE FROM ai_budget_reservations WHERE id=$1",reservationID);txErr==nil { _,txErr=usageTx.Exec(r.Context(),"INSERT INTO ai_usage(subject,provider,model,input_tokens,output_tokens,estimated_cost_usd) VALUES($1,$2,$3,$4,$5,$6)",principal.Subject,result.Provider,result.Model,recordedInput,recordedOutput,actualCost) }
         if txErr!=nil { _=usageTx.Rollback(r.Context());serverError(w,txErr);return };if txErr=usageTx.Commit(r.Context());txErr!=nil{serverError(w,txErr);return}
-		write(w,200,map[string]any{"analysis":parsed,"usage":map[string]int{"input_tokens":result.InputTokens,"output_tokens":result.OutputTokens},"provider":result.Provider,"model":result.Model,"estimated_cost_usd":actualCost,"notice":"Advisory model output. Human verification is required; no tools or external actions were run."})
+		write(w,200,map[string]any{"analysis":parsed,"usage":map[string]int{"input_tokens":recordedInput,"output_tokens":recordedOutput},"provider":result.Provider,"model":result.Model,"estimated_cost_usd":actualCost,"notice":"Advisory model output. Human verification is required; no tools or external actions were run."})
 	}
 }
 
