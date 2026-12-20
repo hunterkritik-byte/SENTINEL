@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "SENTINEL",
+    "slug": "sentinel-security",
+    "scheme": "sentinel",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": { "supportsTablet": true, "bundleIdentifier": "dev.sentinel.security" },
+    "android": { "package": "dev.sentinel.security" },
+    "plugins": ["expo-secure-store"]
+  }
+}
