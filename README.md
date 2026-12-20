@@ -274,9 +274,9 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 - [x] Basic asset registry.
 - [x] Basic finding registry.
 - [x] Docker development setup.
-- [ ] Automated tests and CI.
-- [ ] Persistent PostgreSQL repository.
-- [ ] API authentication and RBAC.
+- [x] Automated tests and CI with PostgreSQL-backed integration tests.
+- [x] Persistent PostgreSQL repository and embedded schema migrations.
+- [x] API bearer authentication and role-based access control.
 
 ### Milestone 2 — Authorization and audit
 - [ ] Organization and team model.
