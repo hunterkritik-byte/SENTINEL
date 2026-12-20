@@ -5,6 +5,7 @@ RUN npm install --no-audit --no-fund
 
 FROM node:22-alpine AS build
 WORKDIR /app
+ENV SENTINEL_API_INTERNAL_URL=http://sentinel-api:8080
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run check && npm run build
