@@ -48,6 +48,9 @@ func main(){
 }
 func newHandler(s *Store)http.Handler{
  mux:=http.NewServeMux()
+ mux.HandleFunc("GET /auth/oidc/login", oidcLoginHandler(s))
+ mux.HandleFunc("GET /auth/oidc/callback", oidcCallbackHandler(s))
+ mux.HandleFunc("POST /auth/logout", oidcLogoutHandler(s))
  mux.HandleFunc("GET /healthz",func(w http.ResponseWriter,r *http.Request){if err:=s.db.Ping(r.Context());err!=nil{write(w,http.StatusServiceUnavailable,map[string]string{"status":"unavailable"});return};write(w,http.StatusOK,map[string]string{"status":"ok","service":"sentinel-api"})})
  mux.HandleFunc("GET /api/v1/projects",func(w http.ResponseWriter,r *http.Request){
   rows,err:=s.db.Query(r.Context(),"SELECT id,name,owner,created_at FROM projects ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
