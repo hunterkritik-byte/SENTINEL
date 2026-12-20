@@ -59,4 +59,4 @@ OIDC sessions are intentionally restricted to `GET /api/v1/session` until all pr
 
 - POST /api/v1/notifications accepts organization_id, one of the supported event types (finding.created, finding.reviewed, validation.completed, remediation.updated, system.alert), and a JSON payload up to 8 KiB.
 - The caller must be an active org_admin or security_analyst member of that organization.
-- The API queues the event; it does not deliver synchronously. The sentinel-notifier worker dispatches only through enabled Slack or GitHub integrations and records retries.
+- The API queues the event; it does not deliver synchronously. The sentinel-notifier worker dispatches only through enabled Slack or GitHub integrations and records retries. External Slack/GitHub delivery is at-least-once; consumers should deduplicate downstream events when possible.
