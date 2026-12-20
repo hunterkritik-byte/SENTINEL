@@ -666,3 +666,6 @@ A provider-neutral OIDC Authorization Code + PKCE login flow is available on bra
 - Standalone native iOS/Android workspace at `mobile/` with OIDC Authorization Code + PKCE and secure session storage.
 - Provider-attested MFA, SCIM provisioning subset, and per-user organization/project authorization.
 - Scheduled encrypted backup/restore-drill workflows and signed external audit checkpoints.
+
+- Organization teams, explicit asset include/exclude rules, project emergency-stop controls, and bounded offline repository analysis.
+- Versioned read-only tool adapter contract with artifact digest provenance.
