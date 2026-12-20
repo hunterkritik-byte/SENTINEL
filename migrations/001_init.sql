@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS assets (
  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
  kind TEXT NOT NULL CHECK (kind IN ('repository','domain','cloud-account','application')),
  value TEXT NOT NULL CHECK (length(trim(value)) > 0),
- authorization TEXT NOT NULL CHECK (length(trim(authorization)) > 0),
+ "authorization" TEXT NOT NULL CHECK (length(trim("authorization")) > 0),
  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS assets_project_id_idx ON assets(project_id);
