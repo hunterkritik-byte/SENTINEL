@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"testing"
+	"net/http/httptest"
 )
 
 func TestReadOIDCSettingsRequiresHTTPSAndCompleteConfiguration(t *testing.T) {
@@ -25,4 +26,15 @@ func TestTokenDigestIsStableAndNonReversibleShape(t *testing.T) {
 	a,b:=tokenDigest("session-value"),tokenDigest("session-value")
 	if a!=b || len(a)!=64 {t.Fatalf("unexpected digest: %q",a)}
 	if a== "session-value" {t.Fatal("session value must not be stored directly")}
+}
+
+func TestSameOriginRequest(t *testing.T) {
+	req:=httptest.NewRequest("POST","https://sentinel.example/api/v1/projects",nil)
+	req.Host="sentinel.example"
+	req.Header.Set("Origin","https://sentinel.example")
+	if !sameOriginRequest(req) { t.Fatal("expected same-origin request to pass") }
+	req.Header.Set("Origin","https://attacker.example")
+	if sameOriginRequest(req) { t.Fatal("cross-origin request must fail") }
+	req.Header.Del("Origin")
+	if sameOriginRequest(req) { t.Fatal("missing Origin must fail for cookie-authenticated mutation") }
 }
