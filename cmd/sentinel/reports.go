@@ -11,6 +11,8 @@ import (
 
 	"github.com/hunterkritik-byte/SENTINEL/internal/ai"
  "github.com/hunterkritik-byte/SENTINEL/internal/auth"
+ "github.com/hunterkritik-byte/SENTINEL/internal/vault"
+ "github.com/jackc/pgx/v5"
 )
 
 func aiAnalyzeHandler(s *Store) http.HandlerFunc {
@@ -27,11 +29,23 @@ func aiAnalyzeHandler(s *Store) http.HandlerFunc {
         if provider=="" { provider=os.Getenv("SENTINEL_AI_PROVIDER") }
 		maxTokens:=envInt("SENTINEL_AI_MAX_OUTPUT_TOKENS",1200)
         dailyBudget:=envInt("SENTINEL_AI_DAILY_TOKEN_BUDGET",20000)
-        client,err:=ai.NewFromEnv(provider)
-		if err!=nil { write(w,503,map[string]string{"error":"AI provider is not configured or configuration is invalid"});return }
+        principal:=principalFromContext(r.Context())
+        var encrypted,nonce []byte
+        keyErr:=s.db.QueryRow(r.Context(),"SELECT key_ciphertext,key_nonce FROM user_provider_keys WHERE subject=$1 AND provider=$2",principal.Subject,provider).Scan(&encrypted,&nonce)
+        var client *ai.HTTPClient
+        var err error
+        if keyErr==nil {
+            cipher,cryptErr:=vault.NewFromEnv()
+            if cryptErr!=nil { write(w,503,map[string]string{"error":"user provider key vault is not configured"});return }
+            secret,cryptErr:=cipher.Decrypt(principal.Subject,provider,encrypted,nonce)
+            if cryptErr!=nil { write(w,503,map[string]string{"error":"stored provider key could not be decrypted"});return }
+            client,err=ai.NewWithAPIKey(provider,secret)
+        } else if keyErr==pgx.ErrNoRows {
+            client,err=ai.NewFromEnv(provider)
+        } else { serverError(w,keyErr);return }
+        if err!=nil { write(w,503,map[string]string{"error":"AI provider is not configured or configuration is invalid"});return }
 		var used int
         var spent float64
-        principal:=principalFromContext(r.Context())
         estimatedInput:=(len(in.Prompt)+len(in.Evidence)+1200+3)/4
         inputRate,outputRate:=envFloat("SENTINEL_AI_INPUT_USD_PER_1K",0),envFloat("SENTINEL_AI_OUTPUT_USD_PER_1K",0)
         dailyUSD:=envFloat("SENTINEL_AI_DAILY_USD_BUDGET",0)

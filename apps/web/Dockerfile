@@ -17,5 +17,6 @@ RUN addgroup -S sentinel && adduser -S sentinel -G sentinel
 COPY --from=build --chown=sentinel:sentinel /app/.next/standalone ./
 COPY --from=build --chown=sentinel:sentinel /app/.next/static ./.next/static
 USER sentinel
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 CMD ["node","-e","fetch(\u0027http://127.0.0.1:3000/\u0027).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 EXPOSE 3000
 CMD ["node","server.js"]

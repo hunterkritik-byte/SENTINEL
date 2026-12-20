@@ -1,5 +1,5 @@
 // Package ai provides a provider-neutral, bounded text-generation interface.
-// Provider credentials are supplied by the server environment and never stored in PostgreSQL.
+// Provider credentials are supplied by server configuration or the authenticated encrypted per-user vault; plaintext keys are never stored in PostgreSQL.
 package ai
 
 import (
@@ -57,6 +57,29 @@ func NewFromEnv(provider string) (*HTTPClient,error) {
  mode:=provider;if provider!="anthropic"{mode="openai-compatible"}
  return New(Config{ProviderName:provider,Provider:mode,Endpoint:endpoint,APIKey:key,Model:model,MaxInputChars:envNumber("SENTINEL_AI_MAX_INPUT_CHARS",12000),MaxOutputTokens:envNumber("SENTINEL_AI_MAX_OUTPUT_TOKENS",1200)})
 }
+
+func NewWithAPIKey(provider, apiKey string) (*HTTPClient,error) {
+	provider=strings.ToLower(strings.TrimSpace(provider))
+	var endpoint,model string
+	mode:=provider
+	switch provider {
+	case "openai":
+		endpoint=os.Getenv("SENTINEL_OPENAI_BASE_URL");if endpoint==""{endpoint="https://api.openai.com/v1"};model=os.Getenv("SENTINEL_OPENAI_MODEL");mode="openai-compatible"
+	case "anthropic":
+		endpoint=os.Getenv("SENTINEL_ANTHROPIC_ENDPOINT");if endpoint==""{endpoint="https://api.anthropic.com/v1/messages"};model=os.Getenv("SENTINEL_ANTHROPIC_MODEL")
+	case "google":
+		endpoint=os.Getenv("SENTINEL_GOOGLE_BASE_URL");if endpoint==""{endpoint="https://generativelanguage.googleapis.com/v1beta/openai"};model=os.Getenv("SENTINEL_GOOGLE_MODEL");mode="openai-compatible"
+	case "groq":
+		endpoint=os.Getenv("SENTINEL_GROQ_BASE_URL");if endpoint==""{endpoint="https://api.groq.com/openai/v1"};model=os.Getenv("SENTINEL_GROQ_MODEL");mode="openai-compatible"
+	case "openrouter":
+		endpoint=os.Getenv("SENTINEL_OPENROUTER_BASE_URL");if endpoint==""{endpoint="https://openrouter.ai/api/v1"};model=os.Getenv("SENTINEL_OPENROUTER_MODEL");mode="openai-compatible"
+	case "custom":
+		endpoint=os.Getenv("SENTINEL_AI_ENDPOINT");model=os.Getenv("SENTINEL_AI_MODEL");mode="openai-compatible"
+	default:return nil,errors.New("unsupported AI provider")
+	}
+	return New(Config{ProviderName:provider,Provider:mode,Endpoint:endpoint,APIKey:apiKey,Model:model,MaxInputChars:envNumber("SENTINEL_AI_MAX_INPUT_CHARS",12000),MaxOutputTokens:envNumber("SENTINEL_AI_MAX_OUTPUT_TOKENS",1200)})
+}
+
 func envNumber(name string,fallback int) int { n,err:=strconv.Atoi(os.Getenv(name));if err!=nil||n<=0{return fallback};return n }
 
 func New(cfg Config) (*HTTPClient, error) {

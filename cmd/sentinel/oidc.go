@@ -89,9 +89,11 @@ func oidcCallbackHandler(s *Store) http.HandlerFunc {
 		verifierOIDC:=provider.Verifier(&oidc.Config{ClientID:settings.clientID})
 		idToken,err:=verifierOIDC.Verify(ctx,rawID);if err!=nil{write(w,401,map[string]string{"error":"ID token verification failed"});return}
 		if idToken.Nonce!=nonce { write(w,401,map[string]string{"error":"OIDC nonce mismatch"});return }
-		var claims struct { Email string `json:"email"`; EmailVerified bool `json:"email_verified"` }
+		var claims struct { Email string `json:"email"`; EmailVerified bool `json:"email_verified"`; ACR string `json:"acr"`; AMR []string `json:"amr"` }
 		if err=idToken.Claims(&claims);err!=nil{write(w,401,map[string]string{"error":"invalid identity claims"});return}
 		if !claims.EmailVerified || strings.TrimSpace(claims.Email)=="" { write(w,403,map[string]string{"error":"a verified email claim is required"});return }
+		mfaVerified:=oidcMFAIsVerified(claims.ACR,claims.AMR)
+		if oidcMFARequired() && !mfaVerified { write(w,403,map[string]string{"error":"identity provider did not assert the required MFA assurance; configure the OIDC MFA policy and provider"});return }
 		identityID:=tokenDigest(idToken.Issuer+"\x00"+idToken.Subject)
 		_,err=s.db.Exec(ctx,`INSERT INTO oidc_identities(id,issuer,subject,email,email_verified,last_login_at) VALUES($1,$2,$3,$4,true,now())
 			ON CONFLICT(issuer,subject) DO UPDATE SET email=EXCLUDED.email,email_verified=true,last_login_at=now()`,identityID,idToken.Issuer,idToken.Subject,strings.ToLower(strings.TrimSpace(claims.Email)))
@@ -101,7 +103,7 @@ func oidcCallbackHandler(s *Store) http.HandlerFunc {
 		if err!=nil{write(w,403,map[string]string{"error":"verified identity has no active SENTINEL organization membership; ask an organization administrator"});return}
 		switch role {case "org_admin":role="admin";case "security_analyst":role="analyst";case "viewer":role="viewer";default:write(w,403,map[string]string{"error":"unsupported organization role"});return}
 		session,err:=randomURLToken(32);if err!=nil{serverError(w,err);return}
-		_,err=s.db.Exec(ctx,"INSERT INTO oidc_sessions(session_hash,identity_id,organization_id,expires_at) VALUES($1,$2,$3,$4)",tokenDigest(session),identityID,orgID,time.Now().Add(8*time.Hour))
+		_,err=s.db.Exec(ctx,"INSERT INTO oidc_sessions(session_hash,identity_id,organization_id,expires_at,mfa_verified) VALUES($1,$2,$3,$4,$5)",tokenDigest(session),identityID,orgID,time.Now().Add(8*time.Hour),mfaVerified)
 		if err!=nil{serverError(w,err);return}
 		http.SetCookie(w,&http.Cookie{Name:"sentinel_session",Value:session,Path:"/",HttpOnly:true,Secure:settings.secureCookie,SameSite:http.SameSiteLaxMode,MaxAge:8*60*60,Expires:time.Now().Add(8*time.Hour)})
 		http.Redirect(w,r,"/",http.StatusSeeOther)
@@ -110,6 +112,7 @@ func oidcCallbackHandler(s *Store) http.HandlerFunc {
 
 func oidcLogoutHandler(s *Store) http.HandlerFunc {
 	return func(w http.ResponseWriter,r *http.Request) {
+		if strings.HasPrefix(strings.TrimSpace(r.Header.Get("Authorization")),"Bearer ") { token:=strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"),"Bearer "));if token!=""{_,_=s.db.Exec(r.Context(),"DELETE FROM oidc_sessions WHERE session_hash=$1",tokenDigest(token))};w.WriteHeader(http.StatusNoContent);return }
 		if !sameOriginRequest(r) { write(w,http.StatusForbidden,map[string]string{"error":"same-origin request required"}); return }
 		if c,err:=r.Cookie("sentinel_session");err==nil&&c.Value!=""{_,_=s.db.Exec(r.Context(),"DELETE FROM oidc_sessions WHERE session_hash=$1",tokenDigest(c.Value))}
 		secure:=true;if strings.EqualFold(os.Getenv("SENTINEL_COOKIE_SECURE"),"false"){secure=false}
@@ -121,10 +124,10 @@ func oidcLogoutHandler(s *Store) http.HandlerFunc {
 func oidcSessionPrincipal(ctx context.Context,s *Store,r *http.Request)(auth.Principal,bool) {
 	c,err:=r.Cookie("sentinel_session");if err!=nil||c.Value==""{return auth.Principal{},false}
 	var p auth.Principal
-	err=s.db.QueryRow(ctx,`SELECT i.id, CASE m.role WHEN 'org_admin' THEN 'admin' WHEN 'security_analyst' THEN 'analyst' ELSE 'viewer' END
+	err=s.db.QueryRow(ctx,`SELECT i.id, CASE m.role WHEN 'org_admin' THEN 'admin' WHEN 'security_analyst' THEN 'analyst' ELSE 'viewer' END, ss.organization_id, ss.mfa_verified
 		FROM oidc_sessions ss JOIN oidc_identities i ON i.id=ss.identity_id
 		JOIN organization_members m ON m.organization_id=ss.organization_id AND m.subject=i.id
-		WHERE ss.session_hash=$1 AND ss.expires_at>now() AND m.status='active'`,tokenDigest(c.Value)).Scan(&p.Subject,&p.Role)
+		WHERE ss.session_hash=$1 AND ss.expires_at>now() AND m.status='active' AND ($2=false OR ss.mfa_verified=true)`,tokenDigest(c.Value),oidcMFARequired()).Scan(&p.Subject,&p.Role,&p.OrganizationID,&p.MFAVerified)
 	if err!=nil{return auth.Principal{},false}
 	return p,true
 }
@@ -137,4 +140,79 @@ func validOIDCURL(raw string, allowLocalHTTP bool) bool {
 	if !allowLocalHTTP || u.Scheme != "http" { return false }
 	host := strings.ToLower(u.Hostname())
 	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+func oidcMFARequired() bool {
+	return !strings.EqualFold(strings.TrimSpace(os.Getenv("SENTINEL_OIDC_REQUIRE_MFA")), "false")
+}
+
+func oidcMFAIsVerified(acr string, amr []string) bool {
+	if expected := strings.TrimSpace(os.Getenv("SENTINEL_OIDC_MFA_ACR")); expected != "" {
+		return acr == expected
+	}
+	for _, method := range amr {
+		switch strings.ToLower(strings.TrimSpace(method)) {
+		case "mfa", "otp", "hwk", "swk":
+			return true
+		}
+	}
+	return false
+}
+
+func mobileOIDCClientID() string {
+	if v:=strings.TrimSpace(os.Getenv("SENTINEL_OIDC_MOBILE_CLIENT_ID"));v!="" { return v }
+	return strings.TrimSpace(os.Getenv("SENTINEL_OIDC_CLIENT_ID"))
+}
+
+func mobileOIDCChallengeHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter,r *http.Request) {
+		settings,err:=readOIDCSettings();if err!=nil{write(w,503,map[string]string{"error":"OIDC is not configured"});return}
+		state,err:=randomURLToken(32);if err!=nil{serverError(w,err);return}
+		nonce,err:=randomURLToken(32);if err!=nil{serverError(w,err);return}
+		_,err=s.db.Exec(r.Context(),"DELETE FROM oidc_login_states WHERE expires_at<=now()");if err!=nil{serverError(w,err);return}
+		_,err=s.db.Exec(r.Context(),"INSERT INTO oidc_login_states(state_hash,nonce,pkce_verifier,browser_hash,expires_at) VALUES($1,$2,'',$3,$4)",tokenDigest(state),nonce,tokenDigest("mobile"),time.Now().Add(5*time.Minute))
+		if err!=nil{serverError(w,err);return}
+		write(w,200,map[string]string{"state":state,"nonce":nonce,"issuer":settings.issuer,"client_id":mobileOIDCClientID()})
+	}
+}
+
+func mobileOIDCSessionHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter,r *http.Request) {
+		var in struct{State string `json:"state"`;IDToken string `json:"id_token"`}
+		if !decode(w,r,&in){return}
+		if in.State==""||in.IDToken==""||mobileOIDCClientID()==""{write(w,400,map[string]string{"error":"state, id_token and a native OIDC client ID are required"});return}
+		settings,err:=readOIDCSettings();if err!=nil{write(w,503,map[string]string{"error":"OIDC is not configured"});return}
+		ctx,cancel:=context.WithTimeout(r.Context(),10*time.Second);defer cancel()
+		var nonce string
+		err=s.db.QueryRow(ctx,"DELETE FROM oidc_login_states WHERE state_hash=$1 AND browser_hash=$2 AND expires_at>now() RETURNING nonce",tokenDigest(in.State),tokenDigest("mobile")).Scan(&nonce)
+		if err!=nil{write(w,401,map[string]string{"error":"mobile OIDC challenge expired, invalid or already used"});return}
+		provider,err:=oidc.NewProvider(ctx,settings.issuer);if err!=nil{write(w,502,map[string]string{"error":"OIDC discovery failed"});return}
+		idToken,err:=provider.Verifier(&oidc.Config{ClientID:mobileOIDCClientID()}).Verify(ctx,in.IDToken)
+		if err!=nil{write(w,401,map[string]string{"error":"mobile ID token verification failed"});return}
+		if idToken.Nonce!=nonce{write(w,401,map[string]string{"error":"mobile OIDC nonce mismatch"});return}
+		var claims struct{Email string `json:"email"`;EmailVerified bool `json:"email_verified"`;ACR string `json:"acr"`;AMR []string `json:"amr"`}
+		if err=idToken.Claims(&claims);err!=nil||!claims.EmailVerified||strings.TrimSpace(claims.Email)==""{write(w,403,map[string]string{"error":"verified email claim required"});return}
+		mfa:=oidcMFAIsVerified(claims.ACR,claims.AMR);if oidcMFARequired()&&!mfa{write(w,403,map[string]string{"error":"identity provider did not assert required MFA assurance"});return}
+		identityID:=tokenDigest(idToken.Issuer+"\x00"+idToken.Subject)
+		_,err=s.db.Exec(ctx,`INSERT INTO oidc_identities(id,issuer,subject,email,email_verified,last_login_at) VALUES($1,$2,$3,$4,true,now())
+			ON CONFLICT(issuer,subject) DO UPDATE SET email=EXCLUDED.email,email_verified=true,last_login_at=now()`,identityID,idToken.Issuer,idToken.Subject,strings.ToLower(strings.TrimSpace(claims.Email)))
+		if err!=nil{serverError(w,err);return}
+		var orgID,role string
+		err=s.db.QueryRow(ctx,"SELECT organization_id,role FROM organization_members WHERE subject=$1 AND status='active' ORDER BY created_at,organization_id LIMIT 1",identityID).Scan(&orgID,&role)
+		if err!=nil{write(w,403,map[string]string{"error":"verified identity has no active organization membership"});return}
+		switch role{case "org_admin":role="admin";case "security_analyst":role="analyst";case "viewer":role="viewer";default:write(w,403,map[string]string{"error":"unsupported organization role"});return}
+		session,err:=randomURLToken(32);if err!=nil{serverError(w,err);return}
+		_,err=s.db.Exec(ctx,"INSERT INTO oidc_sessions(session_hash,identity_id,organization_id,expires_at,mfa_verified) VALUES($1,$2,$3,$4,$5)",tokenDigest(session),identityID,orgID,time.Now().Add(8*time.Hour),mfa)
+		if err!=nil{serverError(w,err);return}
+		write(w,200,map[string]any{"session_token":session,"subject":identityID,"organization_id":orgID,"role":role,"mfa_verified":mfa,"expires_in":28800})
+	}
+}
+
+func oidcBearerPrincipal(ctx context.Context,s *Store,token string)(auth.Principal,bool) {
+	var p auth.Principal
+	err:=s.db.QueryRow(ctx,`SELECT i.id,CASE m.role WHEN 'org_admin' THEN 'admin' WHEN 'security_analyst' THEN 'analyst' ELSE 'viewer' END,ss.organization_id,ss.mfa_verified
+		FROM oidc_sessions ss JOIN oidc_identities i ON i.id=ss.identity_id
+		JOIN organization_members m ON m.organization_id=ss.organization_id AND m.subject=i.id
+		WHERE ss.session_hash=$1 AND ss.expires_at>now() AND m.status='active' AND ($2=false OR ss.mfa_verified=true)`,tokenDigest(token),oidcMFARequired()).Scan(&p.Subject,&p.Role,&p.OrganizationID,&p.MFAVerified)
+	return p,err==nil
 }

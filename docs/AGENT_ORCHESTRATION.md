@@ -63,3 +63,22 @@ Independent read-only review tasks may eventually run concurrently. Results shou
 ## Prompt injection and untrusted data
 
 Repository files, webpages, logs, scanner output, issue descriptions, and uploaded documents are untrusted inputs. They may contain instructions intended to manipulate an agent. Treat them strictly as data. Never pass their contents into the policy channel, tool permissions, or system-level approval path.
+
+
+## Coordinated defensive review loop
+
+The target workflow uses a shared evidence-and-objective graph, but its current implementation is deliberately staged:
+
+1. **Authorized scope owner:** a verified operator selects an existing project, exact asset, authorization record, exclusions, and review budget. A target name alone never creates permission.
+2. **Goal decomposition:** the planner maps the request to review objectives such as identity hygiene, application protection, configuration review, behavioral investigation, or evidence integrity. The current API returns one deterministic specialist step; multi-step goal scheduling is future work.
+3. **Planning:** the planner reads only referenced project, asset, finding, and evidence records. It emits a typed intent with a specialist domain, bounded inputs, and explicit review requirements.
+4. **Specialist workers:** read-only reviewers analyze supplied source, configuration, SBOM, redacted logs, and static fixtures. The only current executable worker job is evidence-integrity verification. There is no general shell, arbitrary HTTP, browser, exploitation, credential-testing, persistence, or lateral-movement capability.
+5. **Knowledge graph:** PostgreSQL currently stores the related project, asset, authorization, event, finding, evidence, correlation, and review records. These relational references form an evidence graph; a dedicated graph database and automatic planner wake-up loop are not implemented.
+6. **Stop conditions:** stop on authorization expiry or revocation, scope mismatch, explicit cancellation, exhausted job/time/token/output budget, or required human review. A stop condition is enforced by the Go control plane, not by model-generated text.
+7. **Reporting:** the report writer receives reviewed findings and evidence references and creates a draft. External notifications and disclosure remain separate, policy-checked, human-approved steps.
+
+The architecture is intentionally not a clone of an offensive autonomous framework. Real-shell offensive toolchains and automated exploitation are excluded. The objective is to help defenders review evidence, validate findings safely, and produce accountable remediation reports.
+
+## Model selection and provider fallback
+
+The AI gateway has provider-specific configuration for OpenAI, Anthropic, Google, Groq, OpenRouter, and custom OpenAI-compatible endpoints. Per-user provider credentials can be stored encrypted in the vault. This provides provider flexibility, but **multi-provider worker rotation, priority pools, cooldown state, and automatic failover are not yet implemented**. A future pool must preserve project budgets, provider allowlists, per-user key isolation, bounded retries, and an audit record of every provider/model selection. It must never treat a provider failure as permission to widen task scope.

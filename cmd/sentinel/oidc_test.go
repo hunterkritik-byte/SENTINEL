@@ -38,3 +38,27 @@ func TestSameOriginRequest(t *testing.T) {
 	req.Header.Del("Origin")
 	if sameOriginRequest(req) { t.Fatal("missing Origin must fail for cookie-authenticated mutation") }
 }
+
+func TestOIDCMFAAssurance(t *testing.T) {
+	t.Setenv("SENTINEL_OIDC_REQUIRE_MFA","true")
+	t.Setenv("SENTINEL_OIDC_MFA_ACR","")
+	if !oidcMFARequired() { t.Fatal("MFA must be required by default") }
+	if oidcMFAIsVerified("urn:example:password",[]string{"pwd"}) { t.Fatal("password-only authentication must not satisfy MFA") }
+	if !oidcMFAIsVerified("",[]string{"pwd","otp"}) { t.Fatal("OTP assurance should satisfy MFA") }
+	t.Setenv("SENTINEL_OIDC_MFA_ACR","urn:example:loa:2")
+	if !oidcMFAIsVerified("urn:example:loa:2",nil) { t.Fatal("configured ACR should satisfy MFA") }
+	if oidcMFAIsVerified("urn:example:loa:1",[]string{"otp"}) { t.Fatal("configured ACR must take precedence") }
+	t.Setenv("SENTINEL_OIDC_REQUIRE_MFA","false")
+	if oidcMFARequired() { t.Fatal("explicit local override should disable MFA requirement") }
+}
+
+func TestSCIMAuthRequiresConfiguredConstantToken(t *testing.T) {
+	req:=httptest.NewRequest("POST","https://sentinel.example/scim/v2/Users",nil)
+	t.Setenv("SENTINEL_SCIM_BEARER_TOKEN","test-scim-secret")
+	req.Header.Set("Authorization","Bearer test-scim-secret")
+	if !scimAuth(req) { t.Fatal("valid SCIM bearer token should pass") }
+	req.Header.Set("Authorization","Bearer wrong")
+	if scimAuth(req) { t.Fatal("invalid SCIM bearer token must fail") }
+	t.Setenv("SENTINEL_SCIM_BEARER_TOKEN","")
+	if scimAuth(req) { t.Fatal("SCIM must fail closed when no token is configured") }
+}

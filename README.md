@@ -30,6 +30,8 @@ SENTINEL is an AI-assisted security research platform being developed for author
 - [AI provider configuration](docs/AI_PROVIDERS.md)
 - [Enterprise capabilities](docs/ENTERPRISE.md)
 - [Specialist agents](agents/README.md)
+- [Agent orchestration and safety model](docs/AGENT_ORCHESTRATION.md)
+- [ARTEX-informed defensive monitoring](docs/ARTEX_DEFENDER_PLAYBOOK.md)
 - [Recursive self-improvement](recursive-self-improvement.md)
 
 ## Vision
@@ -61,6 +63,11 @@ The current MVP foundation includes:
 - Provider-neutral Go AI interface supporting OpenAI, Anthropic Claude, Google, Groq, OpenRouter, and custom OpenAI-compatible endpoints.
 - Server-side provider key configuration, strict structured output validation, request size limits, daily token budgets, optional USD budgets, and concurrent-safe PostgreSQL reservations.
 - Report templates, persistent draft records, and a human-reviewed disclosure request state machine (no external sending).
+- Deterministic duplicate-correlation suggestions, static offline fixtures, independent validation reviews, explicit confidence/severity rationales, and bounded hashed reproduction artifacts.
+- Per-user AES-256-GCM encrypted AI provider-key storage with subject/provider binding; master key remains deployment-managed.
+- Slack incoming-webhook and GitHub repository-dispatch outbox worker with idempotent delivery records and bounded retries.
+- SHA-256 chained audit records with verification endpoint and guarded encrypted backup/restore scripts.
+- Standalone Expo/React Native iOS and Android app workspace in `mobile/`, separate from the web dashboard in `apps/web/`, with device secure storage for development credentials.
 - Enterprise schema foundations for organizations, membership roles, integrations, notification outbox, and remediation items.
 - Remediation APIs, aggregate metrics, and admin-only bounded JSON audit export.
 - Read-only TypeScript MCP server with a fixed API allowlist, origin restrictions, timeout, and response-size budget.
@@ -79,7 +86,7 @@ The current MVP foundation includes:
 
 ### Limitations
 
-The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform now includes a bounded multi-provider AI analysis gateway, structured-output validation, PostgreSQL token/cost accounting, report templates, disclosure review records, a Next.js dashboard starter, organization/membership schema foundations, remediation tracking, metrics, and bounded audit export. It still lacks production SSO/MFA, verified per-user identity lifecycle, enforced organization/project membership isolation, per-user encrypted provider-key vaults, external notification delivery, immutable audit trails, and managed backup automation. These are tracked as gated enterprise workstreams in [recursive-self-improvement.md](recursive-self-improvement.md).
+The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform now includes a bounded multi-provider AI analysis gateway, structured-output validation, PostgreSQL token/cost accounting, report templates, disclosure review records, a Next.js dashboard starter, organization/membership schema foundations, remediation tracking, metrics, and bounded audit export. It still lacks production MFA/SCIM and complete tenant/project RBAC, managed KMS/HSM integration and vault rotation, provider configuration UI and production notification operations, externally anchored immutable audit retention, hosted managed backup scheduling/storage, and native mobile OIDC/release hardening. These are tracked as gated enterprise workstreams in [recursive-self-improvement.md](recursive-self-improvement.md).
 
 It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
@@ -654,4 +661,21 @@ The first explainable detection milestone stores telemetry, baselines, and findi
 A provider-neutral OIDC Authorization Code + PKCE login flow is available on branch `feat/e1-generic-oidc`. It validates signed ID tokens and maps verified issuer/subject identities to existing PostgreSQL organization memberships. See [Enterprise implementation status](docs/ENTERPRISE.md) and [OIDC API endpoints](docs/API.md). This is not yet a production multi-tenant release: complete project/asset isolation and cross-tenant tests are still required.
 
 
-**Fail-closed note:** OIDC sessions are currently limited to `GET /api/v1/session`. Go denies OIDC access to project data until organization-scoped authorization is complete. Existing bearer-token compatibility remains separate.
+**Fail-closed note:** OIDC sessions are currently limited to `GET /api/v1/session` and the caller's own `/api/v1/keys` vault endpoints. Go denies OIDC access to project data until organization-scoped authorization is complete; personal key-vault endpoints remain available. Existing bearer-token compatibility remains separate.
+
+- Standalone native iOS/Android workspace at `mobile/` with OIDC Authorization Code + PKCE and secure session storage.
+- Provider-attested MFA, SCIM provisioning subset, and per-user organization/project authorization.
+- Scheduled encrypted backup/restore-drill workflows and signed external audit checkpoints.
+
+- Organization teams, explicit asset include/exclude rules, project emergency-stop controls, and bounded offline repository analysis.
+- Versioned read-only tool adapter contract with artifact digest provenance.
+
+
+### Security engineering
+
+SENTINEL CI includes OSV-backed dependency scanning, Go vulnerability reachability checks, Semgrep SAST/secrets rules, Checkov IaC scanning, and a GitHub Artifact Attestation workflow for the offline repository-analysis adapter. See [Security scanning and adapter provenance](docs/SECURITY_SCANNING.md) for coverage and limitations.
+
+
+## Defensive multi-agent investigation planner
+
+The `internal/orchestrator` package adds a deterministic, bounded planner for multi-stage investigations. It expands prerequisites across asset inventory, source review, dependency review, configuration review, human evidence validation, and reporting. Each intent is explicitly read-only; evidence validation and reporting require human approval. Plans include stop conditions for emergency stop, revoked/expired authorization, excluded scope, rejected evidence, and intent limits. This is a planning foundation, not an autonomous penetration-testing engine: it does not spawn shells, run exploit tools, perform credential attacks, or probe external targets.

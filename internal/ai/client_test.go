@@ -45,3 +45,12 @@ func TestGenerateRejectsOversizedInput(t *testing.T) {
 	if err!=nil{t.Fatal(err)}
 	if _,err=client.Generate(context.Background(),Request{User:"this input is too long"});err==nil{t.Fatal("expected input budget rejection")}
 }
+
+func TestNewWithAPIKeyUsesPerUserSecret(t *testing.T) {
+	t.Setenv("SENTINEL_OPENAI_BASE_URL","https://api.openai.com/v1")
+	t.Setenv("SENTINEL_OPENAI_MODEL","gpt-test")
+	client,err:=NewWithAPIKey("openai","per-user-secret")
+	if err!=nil{t.Fatal(err)}
+	if client.cfg.APIKey!="per-user-secret"{t.Fatal("per-user API key was not used")}
+	if client.cfg.Model!="gpt-test"{t.Fatal("provider model configuration missing")}
+}

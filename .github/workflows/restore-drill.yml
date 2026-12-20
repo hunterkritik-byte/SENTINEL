@@ -1,0 +1,57 @@
+name: Disposable restore drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      backup_stamp:
+        description: Exact UTC backup stamp (YYYYMMDDTHHMMSSZ)
+        required: true
+        type: string
+      confirmation:
+        description: Type RESTORE_TO_DISPOSABLE_ONLY
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sentinel-restore-drill
+  cancel-in-progress: false
+
+jobs:
+  restore-drill:
+    if: ${{ inputs.confirmation == 'RESTORE_TO_DISPOSABLE_ONLY' && vars.SENTINEL_BACKUP_RUNNER_ENABLED == 'true' }}
+    # Isolated runner only; RESTORE_DATABASE_URL must target a disposable DB.
+    runs-on: [self-hosted, linux, sentinel-backup]
+    timeout-minutes: 90
+    env:
+      AWS_REGION: ${{ vars.SENTINEL_BACKUP_AWS_REGION }}
+      BACKUP_BUCKET: ${{ vars.SENTINEL_BACKUP_BUCKET }}
+      SENTINEL_BACKUP_STAMP: ${{ inputs.backup_stamp }}
+      SENTINEL_BACKUP_AGE_IDENTITY: ${{ secrets.SENTINEL_BACKUP_AGE_IDENTITY }}
+      SENTINEL_RESTORE_DIR: ${{ runner.temp }}/sentinel-restore
+      RESTORE_DATABASE_URL: ${{ secrets.SENTINEL_RESTORE_DATABASE_URL }}
+      RESTORE_EVIDENCE_DIR: ${{ runner.temp }}/sentinel-restore-evidence
+      SENTINEL_RESTORE_CONFIRM: I_HAVE_VERIFIED_THIS_IS_DISPOSABLE
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install restore tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age postgresql-client
+      - name: Configure short-lived AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.SENTINEL_BACKUP_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Download selected encrypted backup
+        run: |
+          mkdir -p "$SENTINEL_RESTORE_DIR" "$RESTORE_EVIDENCE_DIR"
+          aws s3 cp "s3://$BACKUP_BUCKET/sentinel/$SENTINEL_BACKUP_STAMP/" "$SENTINEL_RESTORE_DIR/" --recursive
+      - name: Verify and restore to disposable targets
+        run: |
+          chmod +x scripts/verify-backup.sh scripts/restore-backup.sh
+          scripts/verify-backup.sh
+          scripts/restore-backup.sh

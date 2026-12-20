@@ -1,0 +1,46 @@
+name: Attested adapter build
+
+on:
+  push:
+    tags: ["adapter-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-attest:
+    name: Build and attest repository-analysis adapter
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Test adapter analysis packages
+        run: go test ./internal/repoaudit ./internal/tooladapter
+      - name: Build adapter artifact
+        run: |
+          mkdir -p dist
+          CGO_ENABLED=0 go build -trimpath -buildvcs=true -ldflags="-s -w" -o dist/sentinel-repo-audit ./cmd/sentinel-repo-audit
+          sha256sum dist/sentinel-repo-audit | tee dist/sentinel-repo-audit.sha256
+      - name: Generate GitHub build provenance attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: dist/sentinel-repo-audit
+      - name: Upload attested artifact and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinel-repo-audit-${{ github.ref_name }}
+          path: |
+            dist/sentinel-repo-audit
+            dist/sentinel-repo-audit.sha256
+          if-no-files-found: error
+          retention-days: 30

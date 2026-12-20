@@ -30,6 +30,7 @@ func TestAPIWithPostgres(t *testing.T){
  var p Project;if err=json.Unmarshal(rec.Body.Bytes(),&p);err!=nil{t.Fatal(err)};if p.ID!="p1"||p.CreatedAt.IsZero(){t.Fatalf("unexpected project: %+v",p)}
  if got:=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Duplicate","owner":"team"}`).Code;got!=http.StatusConflict{t.Fatalf("duplicate project=%d",got)}
  rec=apiRequest(t,h,http.MethodPost,"/api/v1/assets",`{"id":"a1","project_id":"p1","kind":"domain","value":"example.test","authorization":"scope-1"}`);if rec.Code!=http.StatusCreated{t.Fatalf("asset create=%d %s",rec.Code,rec.Body)}
+ if _,err=store.db.Exec(ctx,"INSERT INTO project_asset_scope_rules(id,project_id,asset_id,decision,created_by) VALUES('scope-test-a1','p1','a1','include','test')");err!=nil{t.Fatal(err)}
  authBody:=fmt.Sprintf(`{"id":"auth1","project_id":"p1","asset_id":"a1","approved_by":"test-reviewer","expires_at":%q}`,time.Now().UTC().Add(time.Hour).Format(time.RFC3339))
  rec=apiRequest(t,h,http.MethodPost,"/api/v1/authorizations",authBody);if rec.Code!=http.StatusCreated{t.Fatalf("authorization create=%d %s",rec.Code,rec.Body)}
  eventTime:=time.Now().UTC().Format(time.RFC3339)

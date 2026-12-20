@@ -55,6 +55,8 @@ jobs:
           go build -trimpath -o dist/sentinel ./cmd/sentinel
           go build -trimpath -o dist/sentinelctl ./cmd/sentinelctl
           go build -trimpath -o dist/sentinel-worker ./cmd/sentinel-worker
+          go build -trimpath -o dist/sentinel-notifier ./cmd/sentinel-notifier
+          go build -trimpath -o dist/sentinel-repo-audit ./cmd/sentinel-repo-audit
 
       - uses: actions/setup-node@v4
         with:
@@ -80,3 +82,9 @@ jobs:
           npm install --no-audit --no-fund
           npm run check
           npm run build
+
+      - name: Check native mobile client
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck

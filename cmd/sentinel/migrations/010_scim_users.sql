@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS scim_users (
+  identity_id TEXT PRIMARY KEY REFERENCES oidc_identities(id) ON DELETE CASCADE,
+  user_name TEXT NOT NULL,
+  active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

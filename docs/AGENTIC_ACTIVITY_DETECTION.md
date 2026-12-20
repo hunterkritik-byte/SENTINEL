@@ -54,3 +54,21 @@ Reports a permission-change event followed by a resource-access event from the s
 - No cross-project correlation or tenant isolation.
 - No automatic containment, account changes, blocking, scanning, or external network activity.
 - A finding is an anomaly signal, not a confirmed incident or framework attribution.
+
+
+## Additional behavioral signals for future correlation
+
+The reference threat analysis describes several useful defensive signal families. SENTINEL should add them only as detections over operator-supplied, authorized telemetry:
+
+- **Request-burst shape:** distinct paths, response classes, and request rates grouped by pseudonymous client and short time window.
+- **Retry variation:** repeated attempts against the same logical resource with changing request attributes, recorded as a retry family rather than treated as independent findings.
+- **Stage acceleration:** short intervals between discovery-like, identity, resource-access, and administrative events.
+- **Concurrent activity:** overlapping actor/resource timelines that may indicate several automated tasks running at once.
+- **Tool and agent indicators:** user-agent or client metadata can be attached as weak context, never as a sole attribution signal because values are easy to change and common tools have legitimate uses.
+- **Host process context:** where endpoint telemetry is available, correlate web-service process ancestry, unexpected script-file changes, and sensitive-file access with the corresponding server-side request window.
+
+These are **design targets**, not implemented detection rules. The current engine implements only the event-burst and permission-change-then-access correlations described above. A high request count or a recognizable user-agent is not proof of ARTEX or malicious activity. Use multiple independent signals, retain source evidence, and require analyst review before incident classification or response.
+
+## Defensive control priorities
+
+Prioritize reducing exposed attack surface, enforcing object-level authorization and request limits, collecting web and identity audit logs, requiring phishing-resistant MFA for administrators, rotating exposed secrets, using workload identities with least privilege, restricting server egress, and rehearsing containment. Detection quality depends on log coverage; missing telemetry must be reported as a visibility gap rather than interpreted as a clean result.

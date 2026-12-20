@@ -1,0 +1,63 @@
+name: Encrypted database and evidence backup
+
+on:
+  schedule:
+    - cron: "23 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sentinel-managed-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: ${{ vars.SENTINEL_BACKUP_RUNNER_ENABLED == 'true' }}
+    # This runner must have private network access to PostgreSQL and a read-only
+    # mount of the live evidence directory at /srv/sentinel/evidence.
+    runs-on: [self-hosted, linux, sentinel-backup]
+    timeout-minutes: 90
+    env:
+      DATABASE_URL: ${{ secrets.SENTINEL_BACKUP_DATABASE_URL }}
+      SENTINEL_EVIDENCE_DIR: /srv/sentinel/evidence
+      SENTINEL_BACKUP_DIR: ${{ runner.temp }}/sentinel-backup
+      SENTINEL_BACKUP_AGE_RECIPIENT: ${{ secrets.SENTINEL_BACKUP_AGE_RECIPIENT }}
+      AWS_REGION: ${{ vars.SENTINEL_BACKUP_AWS_REGION }}
+      BACKUP_BUCKET: ${{ vars.SENTINEL_BACKUP_BUCKET }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install backup tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age postgresql-client awscli
+      - name: Configure short-lived AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.SENTINEL_BACKUP_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Create encrypted backup
+        run: |
+          test -d "$SENTINEL_EVIDENCE_DIR"
+          test -n "$BACKUP_BUCKET"
+          chmod +x scripts/backup-encrypted.sh scripts/verify-backup.sh
+          scripts/backup-encrypted.sh
+      - name: Verify encrypted backup before upload
+        env:
+          SENTINEL_BACKUP_AGE_IDENTITY: ${{ secrets.SENTINEL_BACKUP_AGE_IDENTITY }}
+          SENTINEL_RESTORE_DIR: ${{ runner.temp }}/sentinel-backup
+        run: |
+          stamp="$(find "$SENTINEL_BACKUP_DIR" -name '*-database.dump.age' -printf '%f\n' | sed 's/-database.dump.age$//')"
+          test -n "$stamp"
+          export SENTINEL_BACKUP_STAMP="$stamp"
+          scripts/verify-backup.sh
+          echo "BACKUP_STAMP=$stamp" >> "$GITHUB_ENV"
+      - name: Upload encrypted artifacts to versioned object storage
+        run: |
+          aws s3 cp "$SENTINEL_BACKUP_DIR/" "s3://$BACKUP_BUCKET/sentinel/$BACKUP_STAMP/" --recursive --sse aws:kms
+      - name: Record backup metadata
+        run: |
+          printf 'Encrypted backup uploaded: %s\n' "$BACKUP_STAMP"
+          printf 'Ensure bucket versioning, Object Lock retention, and lifecycle rules are enabled outside this workflow.\n'
