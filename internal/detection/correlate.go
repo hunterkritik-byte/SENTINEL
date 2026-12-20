@@ -52,10 +52,10 @@ func Correlate(events []Event, baselines map[string]Baseline) []Finding {
 		groups[key] = append(groups[key],e)
 	}
 	keys := make([]string, 0, len(groups))
-\tfor key := range groups { keys = append(keys, key) }
-\tsort.Strings(keys)
-\tfor _, key := range keys {
-\t\tgroup := groups[key]
+	for key := range groups { keys = append(keys, key) }
+	sort.Strings(keys)
+	for _, key := range keys {
+		group := groups[key]
 		if len(group) < 10 { continue }
 		window := time.Minute
 		base, has := baselines[group[0].ProjectID+"|"+group[0].AssetID+"|"+group[0].Type]
@@ -79,7 +79,6 @@ func Correlate(events []Event, baselines map[string]Baseline) []Finding {
 				break
 			}
 		}
-		_ = key
 	}
 	// Correlate a permission change followed by access to a resource by the
 	// same actor. The engine records the chain; it does not infer intent.
