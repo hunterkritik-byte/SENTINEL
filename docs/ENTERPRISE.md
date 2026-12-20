@@ -15,7 +15,7 @@
 
 **Organization roles:** Membership schema supports org_admin, security_analyst, and viewer labels, but the current API RBAC still uses environment-provisioned global admin/analyst/viewer tokens. Project-level tenant isolation is not complete.
 
-**Notifications and integrations:** Integration metadata and a notification outbox exist. No outbound delivery worker or provider credential vault is implemented. Do not put webhook secrets into settings JSON; use secret references from a future managed secret store.
+**Notifications and integrations:** The PostgreSQL outbox, Slack incoming-webhook adapter, GitHub repository-dispatch adapter, retry records, and per-user encrypted provider-key vault foundation are implemented on this branch. Delivery is at-least-once and integration configuration remains operator-provisioned. The vault uses a deployment-held AES-256-GCM master key, not managed KMS/HSM.
 
 **Metrics and audit exports:** `GET /api/v1/metrics` returns aggregate counters. `GET /api/v1/audit/export?limit=1000` returns at most 5,000 audit rows as JSON and requires an admin token. Audit export is not immutable or tamper-evident.
 
@@ -37,7 +37,7 @@ Restore only into a stopped, isolated environment after verifying the backup. Re
 
 The target architecture has one security authority: Go. PostgreSQL is the system of record. Next.js is a client experience, not an authorization layer. The OIDC implementation is currently staged on `feat/e1-generic-oidc`; it is not yet production-ready tenant isolation. Python is for offline analysis and fixture/evaluation utilities only.
 
-The six workstreams are sequenced and gated in [recursive-self-improvement.md](../recursive-self-improvement.md):
+The remaining enterprise workstreams are sequenced and gated in [recursive-self-improvement.md](../recursive-self-improvement.md):
 
 1. Verified OIDC/SSO identity and enforced organization/project isolation.
 2. Envelope-encrypted per-user AI provider credentials backed by a managed KMS.
