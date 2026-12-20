@@ -40,3 +40,34 @@ skills:
     network: disabled
     human_approval: required_for_disclosure
     output: report_draft
+
+  - id: control-plane-review
+    version: 1.0.0
+    capability: review_supplied_admin_surface_evidence
+    network: disabled
+    human_approval: required
+    output: control_plane_findings
+  - id: identity-key-review
+    version: 1.0.0
+    capability: review_supplied_identity_policy_and_redacted_telemetry
+    network: disabled
+    human_approval: required
+    output: identity_findings
+  - id: attack-path-analysis
+    version: 1.0.0
+    capability: correlate_supplied_architecture_and_security_findings
+    network: disabled
+    human_approval: required
+    output: evidence_backed_attack_path_hypotheses
+  - id: application-protection-review
+    version: 1.0.0
+    capability: review_supplied_api_and_business_logic_controls
+    network: disabled
+    human_approval: required
+    output: application_abuse_findings
+  - id: behavioral-anomaly-review
+    version: 1.0.0
+    capability: analyze_supplied_redacted_security_telemetry
+    network: disabled
+    human_approval: required
+    output: behavioral_anomaly_report
