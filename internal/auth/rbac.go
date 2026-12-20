@@ -42,5 +42,5 @@ func Allows(role Role, method, path string) bool {
 		return role == Analyst || role == Viewer
 	}
 	if role != Analyst { return false }
-	return path == "/api/v1/projects" || path == "/api/v1/assets" || path == "/api/v1/findings" || path == "/api/v1/events"
+	return path == "/api/v1/projects" || path == "/api/v1/assets" || path == "/api/v1/findings" || path == "/api/v1/events" || path == "/api/v1/agent/analyze" || path == "/api/v1/reports" || path == "/api/v1/disclosures"
 }
