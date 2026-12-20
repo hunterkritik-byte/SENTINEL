@@ -42,3 +42,12 @@ func verifyImmutableAuditChain(ctx context.Context,s *Store) (bool,int64,error) 
 	if headSeq!=expected-1||hex.EncodeToString(head)!=hex.EncodeToString(previous){return false,expected-1,nil}
 	return true,headSeq,nil
 }
+
+func auditHeadHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter,r *http.Request) {
+		var sequence int64
+		var head string
+		if err:=s.db.QueryRow(r.Context(),"SELECT sequence,encode(head_hash,'hex') FROM audit_chain_heads WHERE id=1").Scan(&sequence,&head);err!=nil{serverError(w,err);return}
+		write(w,http.StatusOK,map[string]any{"sequence":sequence,"head_hash":head,"algorithm":"sha256-chain"})
+	}
+}
