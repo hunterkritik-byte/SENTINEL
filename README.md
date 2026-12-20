@@ -662,3 +662,7 @@ A provider-neutral OIDC Authorization Code + PKCE login flow is available on bra
 
 
 **Fail-closed note:** OIDC sessions are currently limited to `GET /api/v1/session` and the caller's own `/api/v1/keys` vault endpoints. Go denies OIDC access to project data until organization-scoped authorization is complete; personal key-vault endpoints remain available. Existing bearer-token compatibility remains separate.
+
+- Standalone native iOS/Android workspace at `mobile/` with OIDC Authorization Code + PKCE and secure session storage.
+- Provider-attested MFA, SCIM provisioning subset, and per-user organization/project authorization.
+- Scheduled encrypted backup/restore-drill workflows and signed external audit checkpoints.
