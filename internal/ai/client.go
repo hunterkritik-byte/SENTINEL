@@ -1,5 +1,5 @@
 // Package ai provides a provider-neutral, bounded text-generation interface.
-// Provider credentials are supplied by the server environment and never stored in PostgreSQL.
+// Provider credentials are supplied by server configuration or the authenticated encrypted per-user vault; plaintext keys are never stored in PostgreSQL.
 package ai
 
 import (
