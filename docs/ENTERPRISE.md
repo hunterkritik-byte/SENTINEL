@@ -141,3 +141,8 @@ A versioned, read-only adapter contract is available in `internal/tooladapter`. 
 ## SCA, SAST, IaC and adapter provenance
 
 See [docs/SECURITY_SCANNING.md](SECURITY_SCANNING.md) for OSV-backed dependency advisory scanning, Go vulnerability reachability, Semgrep SAST/secrets checks, Checkov infrastructure scanning, and GitHub Artifact Attestation enforcement before adapter registration. npm lockfiles are currently generated in CI rather than committed, so reproducible dependency pinning remains an explicit follow-up.
+
+
+## Defensive multi-agent investigation planner
+
+The `internal/orchestrator` package adds a deterministic, bounded planner for multi-stage investigations. It expands prerequisites across asset inventory, source review, dependency review, configuration review, human evidence validation, and reporting. Each intent is explicitly read-only; evidence validation and reporting require human approval. Plans include stop conditions for emergency stop, revoked/expired authorization, excluded scope, rejected evidence, and intent limits. This is a planning foundation, not an autonomous penetration-testing engine: it does not spawn shells, run exploit tools, perform credential attacks, or probe external targets.
