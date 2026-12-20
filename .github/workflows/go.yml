@@ -56,6 +56,7 @@ jobs:
           go build -trimpath -o dist/sentinelctl ./cmd/sentinelctl
           go build -trimpath -o dist/sentinel-worker ./cmd/sentinel-worker
           go build -trimpath -o dist/sentinel-notifier ./cmd/sentinel-notifier
+          go build -trimpath -o dist/sentinel-repo-audit ./cmd/sentinel-repo-audit
 
       - uses: actions/setup-node@v4
         with:
