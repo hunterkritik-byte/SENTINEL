@@ -9,8 +9,12 @@ const allowRemote = process.env.SENTINEL_MCP_ALLOW_REMOTE_API === "true";
 if (!["http:", "https:"].includes(apiOrigin.protocol)) {
   throw new Error("SENTINEL_API_URL must use HTTP or HTTPS");
 }
-if (!allowRemote && !["127.0.0.1", "localhost", "::1"].includes(apiOrigin.hostname)) {
+const localHosts = ["127.0.0.1", "localhost", "::1"];
+if (!allowRemote && !localHosts.includes(apiOrigin.hostname)) {
   throw new Error("Remote API origins are disabled; set SENTINEL_MCP_ALLOW_REMOTE_API=true only for a trusted private deployment");
+}
+if (!localHosts.includes(apiOrigin.hostname) && apiOrigin.protocol !== "https:") {
+  throw new Error("Remote SENTINEL API connections must use HTTPS");
 }
 if (!apiToken) {
   throw new Error("SENTINEL_API_TOKEN is required");
@@ -35,10 +39,30 @@ async function apiGet(toolId: string, path: string): Promise<string> {
     headers: { Authorization: `Bearer ${apiToken}`, Accept: "application/json" },
     signal: AbortSignal.timeout(5_000),
   });
-  const body = await response.text();
-  if (body.length > 512_000) throw new Error("SENTINEL API response exceeded the 512 KiB MCP limit");
   if (!response.ok) throw new Error(`SENTINEL API returned HTTP ${response.status}`);
-  return body;
+  const declaredLength = Number(response.headers.get("content-length") ?? "0");
+  if (declaredLength > 512_000) {
+    await response.body?.cancel();
+    throw new Error("SENTINEL API response exceeded the 512 KiB MCP limit");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) break;
+    total += part.value.byteLength;
+    if (total > 512_000) {
+      await reader.cancel();
+      throw new Error("SENTINEL API response exceeded the 512 KiB MCP limit");
+    }
+    chunks.push(part.value);
+  }
+  const joined = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(joined);
 }
 
 function result(text: string) {
