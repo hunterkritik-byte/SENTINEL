@@ -74,6 +74,9 @@ func newHandler(s *Store)http.Handler{
   p:=principalFromContext(r.Context()); rows,err:=s.db.Query(r.Context(),`SELECT p.id,p.name,p.owner,p.created_at FROM projects p WHERE ($1='' OR EXISTS(SELECT 1 FROM project_organizations po WHERE po.project_id=p.id AND po.organization_id=$1)) ORDER BY p.created_at,p.id`,p.OrganizationID);if err!=nil{serverError(w,err);return};defer rows.Close()
   out:=[]Project{};for rows.Next(){var p Project;if err=rows.Scan(&p.ID,&p.Name,&p.Owner,&p.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,p)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
  })
+ mux.HandleFunc("GET /api/v1/projects/{project}/members",projectMemberHandler(s))
+ mux.HandleFunc("POST /api/v1/projects/{project}/members",projectMemberHandler(s))
+ mux.HandleFunc("DELETE /api/v1/projects/{project}/members/{subject}",projectMemberHandler(s))
  mux.HandleFunc("POST /api/v1/projects",func(w http.ResponseWriter,r *http.Request){
   var in struct{ID string `json:"id"`;Name string `json:"name"`;Owner string `json:"owner"`};if !decode(w,r,&in){return}
   in.ID=clean(in.ID);in.Name=strings.TrimSpace(in.Name);in.Owner=strings.TrimSpace(in.Owner)
