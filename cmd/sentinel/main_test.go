@@ -3,6 +3,7 @@ package main
 import (
  "context"
  "encoding/json"
+ "fmt"
  "net/http"
  "net/http/httptest"
  "os"
@@ -17,7 +18,7 @@ func apiRequest(t *testing.T,h http.Handler,method,path,body string)*httptest.Re
 }
 func TestAPIWithPostgres(t *testing.T){
  url:=os.Getenv("DATABASE_URL");if url==""{t.Skip("DATABASE_URL not set; GitHub Actions supplies disposable PostgreSQL")}
- oldToken:=os.Getenv("SENTINEL_ADMIN_TOKEN"); oldViewer:=os.Getenv("SENTINEL_VIEWER_TOKEN"); _=os.Setenv("SENTINEL_ADMIN_TOKEN","sentinel-test-admin-token"); _=os.Setenv("SENTINEL_VIEWER_TOKEN","sentinel-test-viewer-token"); defer os.Setenv("SENTINEL_ADMIN_TOKEN",oldToken); defer os.Setenv("SENTINEL_VIEWER_TOKEN",oldViewer)
+ oldToken:=os.Getenv("SENTINEL_ADMIN_TOKEN"); oldViewer:=os.Getenv("SENTINEL_VIEWER_TOKEN"); oldApproval:=os.Getenv("SENTINEL_APPROVAL_TOKEN"); _=os.Setenv("SENTINEL_ADMIN_TOKEN","sentinel-test-admin-token"); _=os.Setenv("SENTINEL_VIEWER_TOKEN","sentinel-test-viewer-token"); _=os.Setenv("SENTINEL_APPROVAL_TOKEN","sentinel-test-approval-token"); defer os.Setenv("SENTINEL_ADMIN_TOKEN",oldToken); defer os.Setenv("SENTINEL_VIEWER_TOKEN",oldViewer); defer os.Setenv("SENTINEL_APPROVAL_TOKEN",oldApproval)
  ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second);defer cancel()
  store,err:=newStore(ctx,url);if err!=nil{t.Fatal(err)};defer store.db.Close()
  if _,err=store.db.Exec(ctx,"TRUNCATE detection_findings,security_events,behavior_baselines,audit_events,jobs,evidence_objects,authorizations,findings,assets,projects CASCADE");err!=nil{t.Fatal(err)}
@@ -29,6 +30,16 @@ func TestAPIWithPostgres(t *testing.T){
  var p Project;if err=json.Unmarshal(rec.Body.Bytes(),&p);err!=nil{t.Fatal(err)};if p.ID!="p1"||p.CreatedAt.IsZero(){t.Fatalf("unexpected project: %+v",p)}
  if got:=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Duplicate","owner":"team"}`).Code;got!=http.StatusConflict{t.Fatalf("duplicate project=%d",got)}
  rec=apiRequest(t,h,http.MethodPost,"/api/v1/assets",`{"id":"a1","project_id":"p1","kind":"domain","value":"example.test","authorization":"scope-1"}`);if rec.Code!=http.StatusCreated{t.Fatalf("asset create=%d %s",rec.Code,rec.Body)}
+ authBody:=fmt.Sprintf(`{"id":"auth1","project_id":"p1","asset_id":"a1","approved_by":"test-reviewer","expires_at":%q}`,time.Now().UTC().Add(time.Hour).Format(time.RFC3339))
+ rec=apiRequest(t,h,http.MethodPost,"/api/v1/authorizations",authBody);if rec.Code!=http.StatusCreated{t.Fatalf("authorization create=%d %s",rec.Code,rec.Body)}
+ eventTime:=time.Now().UTC().Format(time.RFC3339)
+ for i:=0;i<10;i++ {
+  eventBody:=fmt.Sprintf(`{"id":"event-%d","project_id":"p1","asset_id":"a1","authorization_id":"auth1","source":"test-fixture","event_type":"agent.action","actor_key":"agent-test","resource_key":"resource-a","occurred_at":%q,"metadata":{}}`,i,eventTime)
+  rec=apiRequest(t,h,http.MethodPost,"/api/v1/events",eventBody);if rec.Code!=http.StatusAccepted{t.Fatalf("event ingest %d=%d %s",i,rec.Code,rec.Body)}
+ }
+ rec=apiRequest(t,h,http.MethodGet,"/api/v1/detections?project_id=p1","");if rec.Code!=http.StatusOK{t.Fatalf("detection list=%d %s",rec.Code,rec.Body)}
+ var detections []map[string]any;if err=json.Unmarshal(rec.Body.Bytes(),&detections);err!=nil{t.Fatal(err)};if len(detections)==0{t.Fatal("expected burst detection")}
+
  rec=apiRequest(t,h,http.MethodPost,"/api/v1/findings",`{"id":"f1","project_id":"p1","title":"Potential issue","evidence":"local test"}`);if rec.Code!=http.StatusCreated{t.Fatalf("finding create=%d %s",rec.Code,rec.Body)}
  var f Finding;if err=json.Unmarshal(rec.Body.Bytes(),&f);err!=nil{t.Fatal(err)};if f.Status!="potential"{t.Fatalf("default status=%q",f.Status)}
  if got:=apiRequest(t,h,http.MethodGet,"/api/v1/projects","").Code;got!=http.StatusOK{t.Fatalf("project list=%d",got)}
