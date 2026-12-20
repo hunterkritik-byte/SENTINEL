@@ -37,7 +37,7 @@ func ParseRole(value string) (Role, error) {
 
 func Allows(role Role, method, path string) bool {
 	if path == "/healthz" { return true }
-	if path == "/api/v1/audit/export" && role != Admin { return false }
+	if strings.HasPrefix(path, "/api/v1/audit/") && role != Admin { return false }
 	if role == Admin { return true }
 	if method == "GET" || method == "HEAD" {
 		return role == Analyst || role == Viewer
