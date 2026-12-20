@@ -1,0 +1,127 @@
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/hunterkritik-byte/SENTINEL/internal/auth"
+	"golang.org/x/oauth2"
+)
+
+type oidcSettings struct {
+	issuer, clientID, clientSecret, redirectURL string
+	secureCookie bool
+}
+
+func readOIDCSettings() (oidcSettings, error) {
+	s := oidcSettings{
+		issuer: strings.TrimSpace(os.Getenv("SENTINEL_OIDC_ISSUER")),
+		clientID: strings.TrimSpace(os.Getenv("SENTINEL_OIDC_CLIENT_ID")),
+		clientSecret: os.Getenv("SENTINEL_OIDC_CLIENT_SECRET"),
+		redirectURL: strings.TrimSpace(os.Getenv("SENTINEL_OIDC_REDIRECT_URL")),
+		secureCookie: strings.ToLower(strings.TrimSpace(os.Getenv("SENTINEL_COOKIE_SECURE"))) != "false",
+	}
+	if s.issuer == "" || s.clientID == "" || s.clientSecret == "" || s.redirectURL == "" {
+		return s, errors.New("OIDC is not fully configured")
+	}
+	if !strings.HasPrefix(s.issuer, "https://") || !strings.HasPrefix(s.redirectURL, "https://") {
+		return s, errors.New("OIDC issuer and redirect URL must use HTTPS")
+	}
+	return s, nil
+}
+
+func randomURLToken(n int) (string, error) {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil { return "", err }
+	return base64.RawURLEncoding.EncodeToString(b), nil
+}
+func tokenDigest(v string) string { sum := sha256.Sum256([]byte(v)); return hex.EncodeToString(sum[:]) }
+
+func oidcLoginHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		settings, err := readOIDCSettings()
+		if err != nil { write(w, http.StatusServiceUnavailable, map[string]string{"error":"OIDC login is not configured"}); return }
+		ctx, cancel := context.WithTimeout(r.Context(), 8*time.Second); defer cancel()
+		provider, err := oidc.NewProvider(ctx, settings.issuer)
+		if err != nil { write(w, http.StatusBadGateway, map[string]string{"error":"OIDC discovery failed"}); return }
+		state, err := randomURLToken(32); if err != nil { serverError(w,err); return }
+		nonce, err := randomURLToken(32); if err != nil { serverError(w,err); return }
+		verifier, err := randomURLToken(32); if err != nil { serverError(w,err); return }
+		_, err = s.db.Exec(ctx, "INSERT INTO oidc_login_states(state_hash,nonce,pkce_verifier,expires_at) VALUES($1,$2,$3,$4)", tokenDigest(state), nonce, verifier, time.Now().Add(10*time.Minute))
+		if err != nil { serverError(w,err); return }
+		cfg := oauth2.Config{ClientID:settings.clientID, ClientSecret:settings.clientSecret, Endpoint:provider.Endpoint(), RedirectURL:settings.redirectURL, Scopes:[]string{oidc.ScopeOpenID,"profile","email"}}
+		http.Redirect(w,r,cfg.AuthCodeURL(state, oauth2.SetAuthURLParam("nonce",nonce), oauth2.S256ChallengeOption(verifier)),http.StatusFound)
+	}
+	}
+}
+
+func oidcCallbackHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("error") != "" { write(w,http.StatusUnauthorized,map[string]string{"error":"identity provider rejected login"}); return }
+		state, code := r.URL.Query().Get("state"), r.URL.Query().Get("code")
+		if state == "" || code == "" { write(w,http.StatusBadRequest,map[string]string{"error":"missing OIDC state or code"}); return }
+		settings, err := readOIDCSettings(); if err != nil { write(w,503,map[string]string{"error":"OIDC login is not configured"}); return }
+		ctx,cancel:=context.WithTimeout(r.Context(),12*time.Second); defer cancel()
+		var nonce, verifier string
+		err=s.db.QueryRow(ctx,"DELETE FROM oidc_login_states WHERE state_hash=$1 AND expires_at>now() RETURNING nonce,pkce_verifier",tokenDigest(state)).Scan(&nonce,&verifier)
+		if err!=nil { write(w,http.StatusUnauthorized,map[string]string{"error":"invalid, expired, or replayed OIDC state"}); return }
+		provider,err:=oidc.NewProvider(ctx,settings.issuer);if err!=nil{write(w,502,map[string]string{"error":"OIDC discovery failed"});return}
+		cfg:=oauth2.Config{ClientID:settings.clientID,ClientSecret:settings.clientSecret,Endpoint:provider.Endpoint(),RedirectURL:settings.redirectURL,Scopes:[]string{oidc.ScopeOpenID,"profile","email"}}
+		oauthToken,err:=cfg.Exchange(ctx,code,oauth2.VerifierOption(verifier));if err!=nil{write(w,401,map[string]string{"error":"OIDC code exchange failed"});return}
+		rawID,ok:=oauthToken.Extra("id_token").(string);if !ok||rawID==""{write(w,401,map[string]string{"error":"identity provider did not return an ID token"});return}
+		verifierOIDC:=provider.Verifier(&oidc.Config{ClientID:settings.clientID})
+		idToken,err:=verifierOIDC.Verify(ctx,rawID);if err!=nil{write(w,401,map[string]string{"error":"ID token verification failed"});return}
+		if idToken.Nonce!=nonce { write(w,401,map[string]string{"error":"OIDC nonce mismatch"});return }
+		var claims struct { Email string `json:"email"`; EmailVerified bool `json:"email_verified"` }
+		if err=idToken.Claims(&claims);err!=nil{write(w,401,map[string]string{"error":"invalid identity claims"});return}
+		if !claims.EmailVerified || strings.TrimSpace(claims.Email)=="" { write(w,403,map[string]string{"error":"a verified email claim is required"});return }
+		identityID:=tokenDigest(idToken.Issuer+"\x00"+idToken.Subject)
+		_,err=s.db.Exec(ctx,`INSERT INTO oidc_identities(id,issuer,subject,email,email_verified,last_login_at) VALUES($1,$2,$3,$4,true,now())
+			ON CONFLICT(issuer,subject) DO UPDATE SET email=EXCLUDED.email,email_verified=true,last_login_at=now()`,identityID,idToken.Issuer,idToken.Subject,strings.ToLower(strings.TrimSpace(claims.Email)))
+		if err!=nil{serverError(w,err);return}
+		var orgID, role string
+		err=s.db.QueryRow(ctx,`SELECT m.organization_id,m.role FROM organization_members m WHERE m.subject=$1 AND m.status='active' ORDER BY m.created_at,m.organization_id LIMIT 1`,identityID).Scan(&orgID,&role)
+		if err!=nil{write(w,403,map[string]string{"error":"verified identity has no active SENTINEL organization membership; ask an organization administrator"});return}
+		switch role {case "org_admin":role="admin";case "security_analyst":role="analyst";case "viewer":role="viewer";default:write(w,403,map[string]string{"error":"unsupported organization role"});return}
+		session,err:=randomURLToken(32);if err!=nil{serverError(w,err);return}
+		_,err=s.db.Exec(ctx,"INSERT INTO oidc_sessions(session_hash,identity_id,organization_id,expires_at) VALUES($1,$2,$3,$4)",tokenDigest(session),identityID,orgID,time.Now().Add(8*time.Hour))
+		if err!=nil{serverError(w,err);return}
+		http.SetCookie(w,&http.Cookie{Name:"sentinel_session",Value:session,Path:"/",HttpOnly:true,Secure:settings.secureCookie,SameSite:http.SameSiteLaxMode,MaxAge:8*60*60,Expires:time.Now().Add(8*time.Hour)})
+		http.Redirect(w,r,"/",http.StatusSeeOther)
+	}
+}
+
+func oidcLogoutHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter,r *http.Request) {
+		if c,err:=r.Cookie("sentinel_session");err==nil&&c.Value!=""{_,_=s.db.Exec(r.Context(),"DELETE FROM oidc_sessions WHERE session_hash=$1",tokenDigest(c.Value))}
+		secure:=true;if strings.EqualFold(os.Getenv("SENTINEL_COOKIE_SECURE"),"false"){secure=false}
+		http.SetCookie(w,&http.Cookie{Name:"sentinel_session",Value:"",Path:"/",HttpOnly:true,Secure:secure,SameSite:http.SameSiteLaxMode,MaxAge:-1,Expires:time.Unix(0,0)})
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func oidcSessionPrincipal(ctx context.Context,s *Store,r *http.Request)(auth.Principal,bool) {
+	c,err:=r.Cookie("sentinel_session");if err!=nil||c.Value==""{return auth.Principal{},false}
+	var p auth.Principal
+	err=s.db.QueryRow(ctx,`SELECT i.id, CASE m.role WHEN 'org_admin' THEN 'admin' WHEN 'security_analyst' THEN 'analyst' ELSE 'viewer' END
+		FROM oidc_sessions ss JOIN oidc_identities i ON i.id=ss.identity_id
+		JOIN organization_members m ON m.organization_id=ss.organization_id AND m.subject=i.id
+		WHERE ss.session_hash=$1 AND ss.expires_at>now() AND m.status='active'`,tokenDigest(c.Value)).Scan(&p.Subject,&p.Role)
+	if err!=nil{return auth.Principal{},false}
+	return p,true
+}
+
+func recordOIDCSessionLogout(s *Store, r *http.Request) error {
+	c,err:=r.Cookie("sentinel_session");if err!=nil{return nil}
+	_,err=s.db.Exec(r.Context(),fmt.Sprintf("DELETE FROM oidc_sessions WHERE session_hash=$1"),tokenDigest(c.Value));return err
+}
