@@ -28,6 +28,9 @@ func (r *Runner) ProcessOne(ctx context.Context)error{
  j,err:=r.Claim(ctx);if err!=nil{return err}
  var payload struct{EvidenceID string `json:"evidence_id"`}
  if err=json.Unmarshal(j.Payload,&payload);err!=nil||payload.EvidenceID==""{_,_=r.DB.Exec(ctx,"UPDATE jobs SET status='failed',finished_at=now(),error_code='invalid_payload' WHERE id=$1",j.ID);return errors.New("job payload must include evidence_id")}
+ var stillAuthorized bool
+ err=r.DB.QueryRow(ctx,"SELECT EXISTS(SELECT 1 FROM authorizations WHERE id=$1 AND project_id=$2 AND asset_id=$3 AND revoked_at IS NULL AND expires_at>now())",j.AuthorizationID,j.ProjectID,j.AssetID).Scan(&stillAuthorized)
+ if err!=nil || !stillAuthorized { _,_=r.DB.Exec(ctx,"UPDATE jobs SET status='expired',finished_at=now(),error_code='authorization_expired_or_revoked' WHERE id=$1",j.ID); if err!=nil{return err};return errors.New("authorization expired or revoked before processing") }
  var key,expected string
  err=r.DB.QueryRow(ctx,"SELECT storage_key,sha256 FROM evidence_objects WHERE id=$1 AND project_id=$2",payload.EvidenceID,j.ProjectID).Scan(&key,&expected)
  if err!=nil{_,_=r.DB.Exec(ctx,"UPDATE jobs SET status='failed',finished_at=now(),error_code='evidence_not_found' WHERE id=$1",j.ID);return err}
