@@ -11,7 +11,7 @@
 
 ## Not yet production-complete
 
-**SSO/OIDC:** Organization tables are groundwork only. No OIDC callback, session lifecycle, MFA, SCIM, or verified identity-to-membership enforcement is implemented. Do not treat environment bearer tokens as SSO.
+**SSO/OIDC (E1 implementation in progress):** Generic OIDC Authorization Code + PKCE login, discovery, state/nonce checks, ID-token signature/issuer/audience/expiry validation, verified-email requirement, issuer+subject identity mapping, PostgreSQL-backed opaque sessions, and Go-side role lookup are implemented on the `feat/e1-generic-oidc` branch. Configure `SENTINEL_OIDC_ISSUER`, `SENTINEL_OIDC_CLIENT_ID`, `SENTINEL_OIDC_CLIENT_SECRET`, and `SENTINEL_OIDC_REDIRECT_URL`. The callback requires an existing active organization membership; it never auto-provisions an administrator. **E1 is not complete:** project/asset data queries are not yet consistently constrained by the session's organization, and multi-organization selection, CSRF defenses for all cookie-authenticated mutations, MFA/SCIM, and end-to-end provider tests remain. Do not expose this branch as a shared multi-tenant deployment until those controls and cross-tenant negative tests land.
 
 **Organization roles:** Membership schema supports org_admin, security_analyst, and viewer labels, but the current API RBAC still uses environment-provisioned global admin/analyst/viewer tokens. Project-level tenant isolation is not complete.
 
@@ -35,7 +35,7 @@ Restore only into a stopped, isolated environment after verifying the backup. Re
 
 ## Enterprise delivery workstreams
 
-The target architecture has one security authority: Go. PostgreSQL is the system of record. Next.js is a client experience, not an authorization layer. Python is for offline analysis and fixture/evaluation utilities only.
+The target architecture has one security authority: Go. PostgreSQL is the system of record. Next.js is a client experience, not an authorization layer. The OIDC implementation is currently staged on `feat/e1-generic-oidc`; it is not yet production-ready tenant isolation. Python is for offline analysis and fixture/evaluation utilities only.
 
 The six workstreams are sequenced and gated in [recursive-self-improvement.md](../recursive-self-improvement.md):
 
@@ -47,3 +47,19 @@ The six workstreams are sequenced and gated in [recursive-self-improvement.md](.
 6. Isolated Go-managed specialist runtime, initially read-only and fixture-backed.
 
 These are target requirements, not claims that production implementations already exist. Do not deploy the prototype as a multi-tenant service until identity and tenant-isolation tests pass.
+
+### OIDC organization membership bootstrap
+
+OIDC login does not auto-create organization memberships. An administrator must first create the organization and explicitly bind the verified identity to it. After the user completes one successful identity login (which records the issuer/subject pair), an administrator can inspect the identity and provision membership using a controlled database-admin session:
+
+```sql
+SELECT id, issuer, subject, email, email_verified
+FROM oidc_identities
+ORDER BY last_login_at DESC;
+
+-- Replace both values with reviewed identifiers from the rows above.
+INSERT INTO organization_members(organization_id, subject, role, status)
+VALUES ('org-id', 'oidc-identity-id', 'viewer', 'active');
+```
+
+Use only `org_admin`, `security_analyst`, or `viewer` membership roles. Membership changes are authoritative in PostgreSQL and are re-read by Go on each authenticated request. Do not grant membership based on an unverified email address.

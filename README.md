@@ -647,3 +647,11 @@ The first explainable detection milestone stores telemetry, baselines, and findi
 `POST /api/v1/baselines` lets an administrator store a reviewed baseline with at least 30 samples, a bounded time window, expected count, and deviation factor. Baseline provenance is operator-supplied and must be reviewed; a poisoned baseline can reduce detection quality. When no usable baseline exists, burst detection uses a conservative fixed threshold and reports low confidence.
 
 `GET /api/v1/detections?project_id=...` returns rationale, confidence, event IDs, evidence IDs, and first/last timestamps. These are explainable anomaly signals, not proof of compromise or attribution to a named framework. Findings are advisory and require human review. The engine does not perform response actions, scan targets, or execute commands.
+
+
+### Generic OIDC (E1 staged)
+
+A provider-neutral OIDC Authorization Code + PKCE login flow is available on branch `feat/e1-generic-oidc`. It validates signed ID tokens and maps verified issuer/subject identities to existing PostgreSQL organization memberships. See [Enterprise implementation status](docs/ENTERPRISE.md) and [OIDC API endpoints](docs/API.md). This is not yet a production multi-tenant release: complete project/asset isolation and cross-tenant tests are still required.
+
+
+**Fail-closed note:** OIDC sessions are currently limited to `GET /api/v1/session`. Go denies OIDC access to project data until organization-scoped authorization is complete. Existing bearer-token compatibility remains separate.

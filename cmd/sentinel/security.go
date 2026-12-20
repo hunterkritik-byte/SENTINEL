@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
@@ -46,20 +47,36 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		raw := strings.TrimSpace(r.Header.Get("Authorization"))
-		if !strings.HasPrefix(raw, "Bearer ") {
-			write(w, http.StatusUnauthorized, map[string]string{"error": "Bearer API token required"})
-			return
-		}
-		token := strings.TrimSpace(strings.TrimPrefix(raw, "Bearer "))
-		if token == "" {
-			write(w, http.StatusUnauthorized, map[string]string{"error": "Bearer API token required"})
+		if r.URL.Path == "/auth/oidc/login" || r.URL.Path == "/auth/oidc/callback" || r.URL.Path == "/auth/logout" {
+			next.ServeHTTP(w, r)
 			return
 		}
 		var p auth.Principal
-		err := s.db.QueryRow(r.Context(), "SELECT subject,role FROM api_tokens WHERE token_hash=$1 AND enabled=true", auth.HashToken(token)).Scan(&p.Subject, &p.Role)
-		if err != nil {
-			write(w, http.StatusUnauthorized, map[string]string{"error": "invalid API token"})
+		authenticated := false
+		usingBearer := false
+		usingOIDC := false
+		raw := strings.TrimSpace(r.Header.Get("Authorization"))
+		if strings.HasPrefix(raw, "Bearer ") {
+			usingBearer = true
+			token := strings.TrimSpace(strings.TrimPrefix(raw, "Bearer "))
+			if token != "" {
+				err := s.db.QueryRow(r.Context(), "SELECT subject,role FROM api_tokens WHERE token_hash=$1 AND enabled=true", auth.HashToken(token)).Scan(&p.Subject, &p.Role)
+				if err == nil { authenticated = true }
+			}
+		} else {
+			p, authenticated = oidcSessionPrincipal(r.Context(), s, r)
+			usingOIDC = authenticated
+		}
+		if !authenticated {
+			write(w, http.StatusUnauthorized, map[string]string{"error": "valid API token or OIDC session required"})
+			return
+		}
+		if !usingBearer && r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions && !sameOriginRequest(r) {
+			write(w, http.StatusForbidden, map[string]string{"error": "same-origin request required for cookie-authenticated mutations"})
+			return
+		}
+		if usingOIDC && r.URL.Path != "/api/v1/session" {
+			write(w, http.StatusForbidden, map[string]string{"error": "OIDC session access is limited until organization-scoped project and asset authorization is enabled"})
 			return
 		}
 		if !auth.Allows(p.Role, r.Method, r.URL.Path) {
@@ -80,4 +97,13 @@ type auditResponseWriter struct {
 func (w *auditResponseWriter) WriteHeader(code int) {
 	w.status = code
 	w.ResponseWriter.WriteHeader(code)
+}
+
+func sameOriginRequest(r *http.Request) bool {
+	raw := strings.TrimSpace(r.Header.Get("Origin"))
+	if raw == "" { return false }
+	origin, err := url.Parse(raw)
+	if err != nil || origin.Host == "" || origin.Host != r.Host { return false }
+	if origin.Scheme != "https" && !(origin.Scheme == "http" && (strings.HasPrefix(r.Host, "localhost:") || strings.HasPrefix(r.Host, "127.0.0.1:"))) { return false }
+	return true
 }
