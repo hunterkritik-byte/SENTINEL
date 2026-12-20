@@ -2,17 +2,18 @@
 
 ## Local Compose
 
-The development Compose stack runs PostgreSQL, the HTTP API, and a separate worker. The API port is published only on localhost. PostgreSQL and worker/API traffic use an internal Docker network. Evidence data is stored in a named volume; the worker mounts it read-only.
+The development Compose stack runs PostgreSQL, the HTTP API, a responsive web dashboard, and a separate worker. The API and web ports are published only on localhost (`8080` and `3000`). The unprivileged Nginx web container proxies only fixed API paths over the internal Docker network. PostgreSQL and worker/API traffic use an internal Docker network. Evidence data is stored in a named volume; the worker mounts it read-only.
 
-The API and worker containers use a non-root UID, read-only root filesystem, dropped Linux capabilities, no-new-privileges, and resource limits. These controls are a baseline for local development, not a certification of isolation.
+The API, worker, and web containers use read-only root filesystems, dropped Linux capabilities, no-new-privileges, and resource limits. The API and worker use non-root UIDs; the web image uses the unprivileged Nginx runtime. These controls are a baseline for local development, not a certification of isolation.
 
 ## Required local configuration
 
 Copy `.env.example` to `.env` and replace the sample values:
 - `POSTGRES_PASSWORD`: unique local database password;
-- `SENTINEL_APPROVAL_TOKEN`: long random local token.
+- `SENTINEL_APPROVAL_TOKEN`: long random local approval token;
+- `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, and `SENTINEL_VIEWER_TOKEN`: distinct long random API role tokens.
 
-Never commit `.env`. The token must not be placed in browser JavaScript, query strings, screenshots, logs, or shell history. For a real deployment, use a secret manager and per-user authentication rather than a shared token.
+Never commit `.env`. The API token is entered into the web UI at runtime and held in tab memory only; it is not bundled into JavaScript or persisted in browser storage. Never place tokens in query strings, screenshots, logs, or shell history. For a real deployment, use a secret manager and per-user authentication rather than a shared token.
 
 ## Production architecture checklist
 
@@ -36,4 +37,4 @@ The current worker marks a job running before processing. A production worker ne
 
 ## Production readiness
 
-Do not expose the current API to the public internet. The current shared-token gate is not production authentication, and the worker is only an evidence-integrity processor. No active traffic testing is implemented.
+Do not expose the current API to the public internet. The current environment-provisioned RBAC tokens are not production SSO or MFA, and the worker is only an evidence-integrity processor. The MCP server is read-only. No active traffic testing is implemented.
