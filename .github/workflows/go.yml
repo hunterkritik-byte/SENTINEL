@@ -52,3 +52,4 @@ jobs:
           mkdir -p dist
           go build -trimpath -o dist/sentinel ./cmd/sentinel
           go build -trimpath -o dist/sentinelctl ./cmd/sentinelctl
+          go build -trimpath -o dist/sentinel-worker ./cmd/sentinel-worker
