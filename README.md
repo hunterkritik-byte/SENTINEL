@@ -59,7 +59,7 @@ The current MVP foundation includes:
 
 ### Limitations
 
-The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. Protected approval and evidence endpoints use a shared local development token, not production identity. The platform still lacks real user authentication, RBAC, tenant isolation, encrypted evidence storage, production audit trails, active assessment adapters, and an LLM provider integration.
+The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform still lacks SSO/MFA, per-user identity lifecycle, project-level membership enforcement, tenant isolation, encrypted evidence storage, tamper-evident audit trails, active assessment adapters, and an LLM provider integration.
 
 It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
@@ -280,7 +280,7 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 
 ### Milestone 2 — Authorization and audit
 - [ ] Organization and team model.
-- [x] Authorization records with expiry and exact asset binding (revocation endpoint remains planned).
+- [x] Authorization records with expiry, exact asset binding, and revocation endpoint.
 - [ ] Explicit asset scope and exclusions.
 - [x] Separate pending job and approval state (shared-token prototype only).
 - [ ] Append-only audit events.
@@ -392,7 +392,7 @@ Copy .env.example for local configuration. Do not commit real credentials or pri
 
 The included Compose file is for development only. Before shared or production deployment, SENTINEL needs authentication, strong authorization, TLS, persistent storage, encrypted backups, tenant isolation, secret management, worker egress restrictions, container hardening, rate limits, audit logging, retention policies, and incident response procedures.
 
-**Do not expose the current unauthenticated prototype to the internet.**
+**Do not expose the current development prototype to the internet.**
 
 ## Threat model
 
