@@ -131,7 +131,7 @@ func authorizeOIDCProjectRequest(w http.ResponseWriter,r *http.Request,s *Store,
 	var orgRole,projectRole string
 	err=s.db.QueryRow(r.Context(),`SELECT m.role,COALESCE(pm.role,'') FROM project_organizations po
 		JOIN organization_members m ON m.organization_id=po.organization_id
-		LEFT JOIN project_members pm ON pm.project_id=po.project_id AND pm.subject=m.subject AND pm.status='active'
+		LEFT JOIN project_user_memberships pm ON pm.project_id=po.project_id AND pm.subject=m.subject AND pm.status='active'
 		WHERE po.project_id=$1 AND po.organization_id=$2 AND m.subject=$3 AND m.status='active'`,projectID,p.OrganizationID,p.Subject).Scan(&orgRole,&projectRole)
 	if err!=nil { write(w,http.StatusForbidden,map[string]string{"error":"no active organization membership for this project"});return "",false }
 	if orgRole=="org_admin" { return auth.Admin,true }
