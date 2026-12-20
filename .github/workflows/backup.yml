@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   backup:
+    if: ${{ vars.SENTINEL_BACKUP_RUNNER_ENABLED == 'true' }}
     # This runner must have private network access to PostgreSQL and a read-only
     # mount of the live evidence directory at /srv/sentinel/evidence.
     runs-on: [self-hosted, linux, sentinel-backup]
