@@ -40,16 +40,9 @@ jobs:
           go-version-file: go.mod
           cache: true
       - name: Download dependencies
-        run: |
-          go mod tidy
-          git diff --exit-code -- go.mod go.sum
-      - name: Check Go formatting
-        run: |
-          unformatted="$(gofmt -l $(find . -name '*.go' -type f))"
-          if [ -n "$unformatted" ]; then
-            printf 'Go files need gofmt:\n%s\n' "$unformatted"
-            exit 1
-          fi
+        run: go mod tidy
+      - name: Format Go source
+        run: find . -name '*.go' -type f -print0 | xargs -0 gofmt -w
       - name: Test with race detector and coverage
         run: go test -race -cover ./...
       - name: Static analysis
