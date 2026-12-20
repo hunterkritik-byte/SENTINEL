@@ -29,6 +29,7 @@ Authorization creation, agent planning, job creation/approval, and evidence uplo
 | POST | `/api/v1/jobs` | admin + approval token | Create pending evidence-integrity job |
 | POST | `/api/v1/jobs/{id}/approve` | admin + approval token | Approve pending job |
 | POST | `/api/v1/evidence` | admin + approval token | Upload redacted evidence |
+| GET | `/api/v1/events?project_id=ID` | viewer | Read the event timeline (up to 500 events) |
 | POST | `/api/v1/events` | analyst | Ingest authorized telemetry |
 | GET | `/api/v1/detections?project_id=ID` | viewer | List explainable findings |
 | POST | `/api/v1/baselines` | admin | Configure a reviewed behavior baseline |
