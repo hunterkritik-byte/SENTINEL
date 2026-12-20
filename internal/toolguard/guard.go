@@ -32,6 +32,7 @@ type Request struct {
 	ProjectID          string
 	AssetID            string
 	AuthorizationID    string
+	TargetType         string
 	Target             string
 	AuthorizedTarget   string
 	AuthorizationValid bool
@@ -83,6 +84,9 @@ func (g *Guard) Evaluate(req Request) Decision {
 	}
 	if !req.AuthorizationValid {
 		return Decision{Reason: "current authorization for the exact project and asset is missing"}
+	}
+	if req.TargetType != tool.TargetType {
+		return Decision{Reason: "target type does not match the trusted manifest"}
 	}
 	if req.Target == "" || req.Target != req.AuthorizedTarget {
 		return Decision{Reason: "target does not exactly match the authorized asset"}
