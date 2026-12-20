@@ -89,7 +89,7 @@ func newHandler(s *Store)http.Handler{
  return withHeaders(mux)
 }
 func isUnique(err error)bool{var e *pgconn.PgError;return errors.As(err,&e)&&e.Code=="23505"}
-func isForeignKey(err error)bool{var e *pgx.PgError;return errors.As(err,&e)&&e.Code=="23503"}
+func isForeignKey(err error)bool{var e *pgconn.PgError;return errors.As(err,&e)&&e.Code=="23503"}
 func serverError(w http.ResponseWriter,err error){log.Printf("request failed: %v",err);write(w,http.StatusInternalServerError,map[string]string{"error":"internal server error"})}
 func clean(v string)string{return strings.TrimSpace(v)}
 func decode(w http.ResponseWriter,r *http.Request,v any)bool{defer r.Body.Close();r.Body=http.MaxBytesReader(w,r.Body,1<<20);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if err:=d.Decode(v);err!=nil{write(w,http.StatusBadRequest,map[string]string{"error":"invalid JSON: "+err.Error()});return false};var extra any;if err:=d.Decode(&extra);err!=io.EOF{write(w,http.StatusBadRequest,map[string]string{"error":"invalid JSON: request must contain one JSON value"});return false};return true}
