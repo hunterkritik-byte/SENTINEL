@@ -3,10 +3,10 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: sentinel
-      POSTGRES_PASSWORD: sentinel_local_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel_local_password}
       POSTGRES_DB: sentinel
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - sentinel-postgres:/var/lib/postgresql/data
     healthcheck:
@@ -21,11 +21,38 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       SENTINEL_ADDR: ":8080"
-      DATABASE_URL: postgres://sentinel:sentinel_local_password@postgres:5432/sentinel?sslmode=disable
+      DATABASE_URL: postgres://sentinel:${POSTGRES_PASSWORD:-sentinel_local_password}@postgres:5432/sentinel?sslmode=disable
+      SENTINEL_APPROVAL_TOKEN: ${SENTINEL_APPROVAL_TOKEN:-}
+      SENTINEL_EVIDENCE_DIR: /var/lib/sentinel/evidence
+    volumes:
+      - sentinel-evidence:/var/lib/sentinel/evidence
     read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  sentinel-worker:
+    build: .
+    entrypoint: ["/sentinel-worker"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      sentinel-api:
+        condition: service_started
+    environment:
+      DATABASE_URL: postgres://sentinel:${POSTGRES_PASSWORD:-sentinel_local_password}@postgres:5432/sentinel?sslmode=disable
+      SENTINEL_EVIDENCE_DIR: /var/lib/sentinel/evidence
+    volumes:
+      - sentinel-evidence:/var/lib/sentinel/evidence:ro
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -33,3 +60,4 @@ services:
 
 volumes:
   sentinel-postgres:
+  sentinel-evidence:
