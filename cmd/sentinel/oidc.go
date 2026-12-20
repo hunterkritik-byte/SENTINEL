@@ -57,8 +57,12 @@ func oidcLoginHandler(s *Store) http.HandlerFunc {
 		state, err := randomURLToken(32); if err != nil { serverError(w,err); return }
 		nonce, err := randomURLToken(32); if err != nil { serverError(w,err); return }
 		verifier, err := randomURLToken(32); if err != nil { serverError(w,err); return }
-		_, err = s.db.Exec(ctx, "INSERT INTO oidc_login_states(state_hash,nonce,pkce_verifier,expires_at) VALUES($1,$2,$3,$4)", tokenDigest(state), nonce, verifier, time.Now().Add(10*time.Minute))
+		flow, err := randomURLToken(32); if err != nil { serverError(w,err); return }
+		_, err = s.db.Exec(ctx, "DELETE FROM oidc_login_states WHERE expires_at<=now()")
 		if err != nil { serverError(w,err); return }
+		_, err = s.db.Exec(ctx, "INSERT INTO oidc_login_states(state_hash,nonce,pkce_verifier,browser_hash,expires_at) VALUES($1,$2,$3,$4,$5)", tokenDigest(state), nonce, verifier, tokenDigest(flow), time.Now().Add(10*time.Minute))
+		if err != nil { serverError(w,err); return }
+		http.SetCookie(w,&http.Cookie{Name:"sentinel_oidc_flow",Value:flow,Path:"/auth/oidc/callback",HttpOnly:true,Secure:settings.secureCookie,SameSite:http.SameSiteLaxMode,MaxAge:600,Expires:time.Now().Add(10*time.Minute)})
 		cfg := oauth2.Config{ClientID:settings.clientID, ClientSecret:settings.clientSecret, Endpoint:provider.Endpoint(), RedirectURL:settings.redirectURL, Scopes:[]string{oidc.ScopeOpenID,"profile","email"}}
 		http.Redirect(w,r,cfg.AuthCodeURL(state, oauth2.SetAuthURLParam("nonce",nonce), oauth2.S256ChallengeOption(verifier)),http.StatusFound)
 	}
@@ -71,8 +75,12 @@ func oidcCallbackHandler(s *Store) http.HandlerFunc {
 		if state == "" || code == "" { write(w,http.StatusBadRequest,map[string]string{"error":"missing OIDC state or code"}); return }
 		settings, err := readOIDCSettings(); if err != nil { write(w,503,map[string]string{"error":"OIDC login is not configured"}); return }
 		ctx,cancel:=context.WithTimeout(r.Context(),12*time.Second); defer cancel()
+		flowCookie, flowErr := r.Cookie("sentinel_oidc_flow")
+		if flowErr != nil || flowCookie.Value == "" { write(w,http.StatusUnauthorized,map[string]string{"error":"OIDC browser flow cookie missing"}); return }
+		settingsCookie, _ := readOIDCSettings()
+		http.SetCookie(w,&http.Cookie{Name:"sentinel_oidc_flow",Value:"",Path:"/auth/oidc/callback",HttpOnly:true,Secure:settingsCookie.secureCookie,SameSite:http.SameSiteLaxMode,MaxAge:-1,Expires:time.Unix(0,0)})
 		var nonce, verifier string
-		err=s.db.QueryRow(ctx,"DELETE FROM oidc_login_states WHERE state_hash=$1 AND expires_at>now() RETURNING nonce,pkce_verifier",tokenDigest(state)).Scan(&nonce,&verifier)
+		err=s.db.QueryRow(ctx,"DELETE FROM oidc_login_states WHERE state_hash=$1 AND browser_hash=$2 AND expires_at>now() RETURNING nonce,pkce_verifier",tokenDigest(state),tokenDigest(flowCookie.Value)).Scan(&nonce,&verifier)
 		if err!=nil { write(w,http.StatusUnauthorized,map[string]string{"error":"invalid, expired, or replayed OIDC state"}); return }
 		provider,err:=oidc.NewProvider(ctx,settings.issuer);if err!=nil{write(w,502,map[string]string{"error":"OIDC discovery failed"});return}
 		cfg:=oauth2.Config{ClientID:settings.clientID,ClientSecret:settings.clientSecret,Endpoint:provider.Endpoint(),RedirectURL:settings.redirectURL,Scopes:[]string{oidc.ScopeOpenID,"profile","email"}}
