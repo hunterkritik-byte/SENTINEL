@@ -14,7 +14,9 @@ func appendImmutableAudit(ctx context.Context,s *Store,p auth.Principal,action,r
 	var seq int64;var previous []byte
 	if err=tx.QueryRow(ctx,"SELECT sequence,head_hash FROM audit_chain_heads WHERE id=1 FOR UPDATE").Scan(&seq,&previous);err!=nil{return err}
 	seq++
-	canonical:=fmt.Sprintf("%d\x00%s\x00%s\x00%s\x00%s\x00%s\x00%x",seq,p.Subject,action,resourceType,resourceID,payload,previous)
+	var canonicalPayload string
+	if err=tx.QueryRow(ctx,"SELECT $1::jsonb::text",payload).Scan(&canonicalPayload);err!=nil{return err}
+	canonical:=fmt.Sprintf("%d\x00%s\x00%s\x00%s\x00%s\x00%s\x00%x",seq,p.Subject,action,resourceType,resourceID,canonicalPayload,previous)
 	sum:=sha256.Sum256([]byte(canonical))
 	if _,err=tx.Exec(ctx,`INSERT INTO immutable_audit_entries(sequence,subject,action,resource_type,resource_id,payload,previous_hash,entry_hash)
 		VALUES($1,$2,$3,$4,$5,$6::jsonb,$7,$8)`,seq,p.Subject,action,resourceType,resourceID,payload,previous,sum[:]);err!=nil{return err}
