@@ -6,7 +6,7 @@
 |---|---|---|
 | API, worker, CLI | Go | Core service, policy checks, queue processing, API contracts |
 | Persistence | PostgreSQL, SQL, PL/pgSQL | Relational data, migrations, constraints, transactional invariants |
-| Web | TypeScript, JavaScript, React, Vite | Responsive investigation dashboard |
+| Web | TypeScript, JavaScript, React, Vite, Next.js App Router | Responsive investigation dashboard and AI review UI |
 | MCP | TypeScript, Node.js, MCP SDK | Fixed, read-only model integration |
 | Automation | POSIX shell, PowerShell | Local startup, CI helpers, packaging |
 | Research utilities | Python | Offline parsing, synthetic fixtures, data conversion and analysis |
