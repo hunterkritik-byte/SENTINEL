@@ -43,7 +43,7 @@ func jobHandler(s *Store) http.HandlerFunc {
   if !decode(w,r,&in){return}
   in.ID=clean(in.ID);in.ProjectID=clean(in.ProjectID);in.AssetID=clean(in.AssetID);in.AuthorizationID=clean(in.AuthorizationID);in.RequestedBy=clean(in.RequestedBy)
   if in.ID==""||in.ProjectID==""||in.AssetID==""||in.AuthorizationID==""||in.RequestedBy==""||(in.Kind!="evidence_integrity"||clean(in.EvidenceID)==""){write(w,400,map[string]string{"error":"required fields missing or unsupported job kind"});return}
-  tag,err:=s.db.Exec(r.Context(),"INSERT INTO jobs(id,project_id,asset_id,authorization_id,kind,requested_by,payload) SELECT $1,$2,$3,$4,$5,$6,$7::jsonb WHERE EXISTS (SELECT 1 FROM authorizations a WHERE a.id=$4 AND a.project_id=$2 AND a.asset_id=$3 AND a.revoked_at IS NULL AND a.expires_at>now()) AND EXISTS (SELECT 1 FROM evidence_objects e WHERE e.id=$8 AND e.project_id=$2)",in.ID,in.ProjectID,in.AssetID,in.AuthorizationID,in.Kind,in.RequestedBy, mustJSON(map[string]string{"evidence_id":clean(in.EvidenceID)}),clean(in.EvidenceID))
+  tag,err:=s.db.Exec(r.Context(),"INSERT INTO jobs(id,project_id,asset_id,authorization_id,kind,requested_by,payload) SELECT $1,$2,$3,$4,$5,$6,$7::jsonb WHERE EXISTS (SELECT 1 FROM authorizations a WHERE a.id=$4 AND a.project_id=$2 AND a.asset_id=$3 AND a.revoked_at IS NULL AND a.expires_at>now()) AND EXISTS (SELECT 1 FROM evidence_objects e WHERE e.id=$8 AND e.project_id=$2) AND EXISTS (SELECT 1 FROM project_asset_scope_rules sr WHERE sr.project_id=$2 AND sr.asset_id=$3 AND sr.decision='include')",in.ID,in.ProjectID,in.AssetID,in.AuthorizationID,in.Kind,in.RequestedBy, mustJSON(map[string]string{"evidence_id":clean(in.EvidenceID)}),clean(in.EvidenceID))
   if err!=nil{if isUnique(err){write(w,409,map[string]string{"error":"job id already exists"});return};serverError(w,err);return}
   if tag.RowsAffected()==0{write(w,403,map[string]string{"error":"no current authorization matches exact project and asset"});return}
   write(w,202,map[string]string{"id":in.ID,"status":"pending","note":"A human reviewer must approve this job before a worker can claim it."})
@@ -57,7 +57,7 @@ func approveJobHandler(s *Store) http.HandlerFunc {
   if !decode(w,r,&in){return};in.ApprovedBy=clean(in.ApprovedBy)
   if in.ApprovedBy==""{write(w,400,map[string]string{"error":"approved_by is required"});return}
   id:=strings.TrimSuffix(strings.TrimPrefix(r.URL.Path,"/api/v1/jobs/"),"/approve")
-  tag,err:=s.db.Exec(r.Context(),"UPDATE jobs j SET status='approved',approved_by=$2,approved_at=now() WHERE j.id=$1 AND j.status='pending' AND EXISTS (SELECT 1 FROM authorizations a WHERE a.id=j.authorization_id AND a.project_id=j.project_id AND a.asset_id=j.asset_id AND a.revoked_at IS NULL AND a.expires_at>now())",id,in.ApprovedBy)
+  tag,err:=s.db.Exec(r.Context(),"UPDATE jobs j SET status='approved',approved_by=$2,approved_at=now() WHERE j.id=$1 AND j.status='pending' AND EXISTS (SELECT 1 FROM authorizations a WHERE a.id=j.authorization_id AND a.project_id=j.project_id AND a.asset_id=j.asset_id AND a.revoked_at IS NULL AND a.expires_at>now()) AND EXISTS (SELECT 1 FROM project_asset_scope_rules sr WHERE sr.project_id=j.project_id AND sr.asset_id=j.asset_id AND sr.decision='include')",id,in.ApprovedBy)
   if err!=nil{serverError(w,err);return};if tag.RowsAffected()==0{write(w,409,map[string]string{"error":"job not pending or authorization expired, revoked, or mismatched"});return}
   write(w,200,map[string]string{"id":id,"status":"approved","approved_by":in.ApprovedBy})
  }
