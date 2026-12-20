@@ -1,0 +1,76 @@
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { z } from "zod";
+
+const apiOrigin = new URL(process.env.SENTINEL_API_URL ?? "http://127.0.0.1:8080");
+const apiToken = process.env.SENTINEL_API_TOKEN ?? "";
+const allowRemote = process.env.SENTINEL_MCP_ALLOW_REMOTE_API === "true";
+
+if (!["http:", "https:"].includes(apiOrigin.protocol)) {
+  throw new Error("SENTINEL_API_URL must use HTTP or HTTPS");
+}
+if (!allowRemote && !["127.0.0.1", "localhost", "::1"].includes(apiOrigin.hostname)) {
+  throw new Error("Remote API origins are disabled; set SENTINEL_MCP_ALLOW_REMOTE_API=true only for a trusted private deployment");
+}
+if (!apiToken) {
+  throw new Error("SENTINEL_API_TOKEN is required");
+}
+if (apiOrigin.username || apiOrigin.password || apiOrigin.search || apiOrigin.hash) {
+  throw new Error("SENTINEL_API_URL must not contain credentials, query parameters, or fragments");
+}
+
+async function apiGet(path: string): Promise<string> {
+  // Paths are authored by this server. Tool input is never interpreted as a URL.
+  if (!path.startsWith("/api/v1/") || path.includes("..") || path.includes("\\") || path.startsWith("//")) {
+    throw new Error("Blocked API path");
+  }
+  const target = new URL(path, apiOrigin);
+  if (target.origin !== apiOrigin.origin) throw new Error("API origin mismatch");
+
+  const response = await fetch(target, {
+    method: "GET",
+    headers: { Authorization: `Bearer ${apiToken}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(5_000),
+  });
+  const body = await response.text();
+  if (body.length > 512_000) throw new Error("SENTINEL API response exceeded the 512 KiB MCP limit");
+  if (!response.ok) throw new Error(`SENTINEL API returned HTTP ${response.status}`);
+  return body;
+}
+
+function result(text: string) {
+  return { content: [{ type: "text" as const, text }] };
+}
+
+const server = new McpServer({
+  name: "sentinel-defensive-security",
+  version: "0.1.0",
+});
+
+server.tool("sentinel_list_projects", "List projects visible to the configured SENTINEL API token. Read-only.", {}, async () => {
+  return result(await apiGet("/api/v1/projects"));
+});
+
+server.tool("sentinel_list_findings", "List findings visible to the configured SENTINEL API token. Read-only.", {}, async () => {
+  return result(await apiGet("/api/v1/findings"));
+});
+
+server.tool(
+  "sentinel_list_detections",
+  "List explainable detection findings for one SENTINEL project. Read-only; does not trigger scans or response actions.",
+  { project_id: z.string().min(1).max(128) },
+  async ({ project_id }) => result(await apiGet(`/api/v1/detections?project_id=${encodeURIComponent(project_id)}`)),
+);
+
+server.tool(
+  "sentinel_event_timeline",
+  "Read a bounded event timeline for one SENTINEL project. Read-only; returns at most 100 events.",
+  { project_id: z.string().min(1).max(128), asset_id: z.string().max(128).optional() },
+  async ({ project_id, asset_id }) => {
+    const query = new URLSearchParams({ project_id, limit: "100" });
+    if (asset_id) query.set("asset_id", asset_id);
+    return result(await apiGet(`/api/v1/events?${query.toString()}`));
+  },
+);
+
+await server.connect(new StdioServerTransport());
