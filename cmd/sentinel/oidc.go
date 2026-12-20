@@ -101,6 +101,7 @@ func oidcCallbackHandler(s *Store) http.HandlerFunc {
 
 func oidcLogoutHandler(s *Store) http.HandlerFunc {
 	return func(w http.ResponseWriter,r *http.Request) {
+		if !sameOriginRequest(r) { write(w,http.StatusForbidden,map[string]string{"error":"same-origin request required"}); return }
 		if c,err:=r.Cookie("sentinel_session");err==nil&&c.Value!=""{_,_=s.db.Exec(r.Context(),"DELETE FROM oidc_sessions WHERE session_hash=$1",tokenDigest(c.Value))}
 		secure:=true;if strings.EqualFold(os.Getenv("SENTINEL_COOKIE_SECURE"),"false"){secure=false}
 		http.SetCookie(w,&http.Cookie{Name:"sentinel_session",Value:"",Path:"/",HttpOnly:true,Secure:secure,SameSite:http.SameSiteLaxMode,MaxAge:-1,Expires:time.Unix(0,0)})
