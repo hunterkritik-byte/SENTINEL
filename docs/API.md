@@ -71,3 +71,12 @@ OIDC sessions are intentionally restricted to `GET /api/v1/session` and their ow
 - `GET /api/v1/audit/head`: administrator-only current audit chain head for external signed anchoring.
 
 MFA is enforced from provider-signed `acr` or `amr` claims. SCIM must be configured with a dedicated high-entropy token. Project data access by OIDC sessions requires an active organization membership and project membership, unless the user is an organization administrator.
+
+## Organization teams, asset scope and emergency controls
+
+- `GET/POST /api/v1/organizations/{organization}/teams`: list or create organization teams (organization administrators).
+- `GET/POST /api/v1/teams/{team}/members`, `DELETE /api/v1/teams/{team}/members/{subject}`: manage team membership. Team members must already be active organization members.
+- `GET/POST /api/v1/teams/{team}/projects`, `DELETE /api/v1/teams/{team}/projects/{project}`: assign projects mapped to the same organization.
+- `GET/POST /api/v1/projects/{project}/asset-scope`, `DELETE /api/v1/projects/{project}/asset-scope/{asset}`: define exact asset include/exclude rules. Repository analysis requires an explicit include rule.
+- `GET/POST /api/v1/projects/{project}/emergency-stop`: read or change the project emergency-stop state. Activation requires a reason. While stopped, project mutations are rejected; the emergency-stop endpoint remains available to an administrator to resume.
+- `POST /api/v1/repository-analysis`: bounded offline static analysis of an explicitly included repository asset. Accepts at most 256 supplied files and 2 MiB total content. Detects selected credential patterns, floating dependency declarations, TLS/CORS configuration issues and container user configuration. It does not clone repositories, execute code, contact external hosts, or return secret values.
