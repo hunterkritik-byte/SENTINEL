@@ -17,7 +17,7 @@ type Job struct { ID string; ProjectID string; AssetID string; AuthorizationID s
 func (r *Runner) Claim(ctx context.Context)(*Job,error){
  tx,err:=r.DB.Begin(ctx);if err!=nil{return nil,err};defer tx.Rollback(ctx)
  var j Job
- err=tx.QueryRow(ctx,"SELECT j.id,j.project_id,j.asset_id,j.authorization_id,j.kind,j.payload FROM jobs j JOIN authorizations a ON a.id=j.authorization_id WHERE j.status='approved' AND a.revoked_at IS NULL AND a.expires_at>now() AND a.project_id=j.project_id AND a.asset_id=j.asset_id ORDER BY j.created_at,j.id FOR UPDATE OF j SKIP LOCKED LIMIT 1").Scan(&j.ID,&j.ProjectID,&j.AssetID,&j.AuthorizationID,&j.Kind,&j.Payload)
+ err=tx.QueryRow(ctx,"SELECT j.id,j.project_id,j.asset_id,j.authorization_id,j.kind,j.payload FROM jobs j JOIN authorizations a ON a.id=j.authorization_id WHERE j.status='approved' AND a.revoked_at IS NULL AND a.expires_at>now() AND a.project_id=j.project_id AND a.asset_id=j.asset_id ORDER BY j.created_at,j.id LIMIT 1 FOR UPDATE OF j SKIP LOCKED").Scan(&j.ID,&j.ProjectID,&j.AssetID,&j.AuthorizationID,&j.Kind,&j.Payload)
  if errors.Is(err,pgx.ErrNoRows){return nil,ErrNoJob};if err!=nil{return nil,err}
  if j.Kind!="evidence_integrity"{return nil,errors.New("job kind is not enabled by this worker")}
  _,err=tx.Exec(ctx,"UPDATE jobs SET status='running',started_at=now() WHERE id=$1 AND status='approved'",j.ID);if err!=nil{return nil,err}
