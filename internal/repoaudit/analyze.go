@@ -35,6 +35,17 @@ func Analyze(files []File) Summary {
 			for _,p:=range secretPatterns{if regexp.MustCompile(p.re).MatchString(line){sum:=sha256.Sum256([]byte(trim));findings=append(findings,Finding{RuleID:p.id,Title:p.title,Severity:"high",Confidence:"medium",Path:clean,Line:n+1,EvidenceDigest:hex.EncodeToString(sum[:]),Rationale:"Potential credential material detected. Raw content is intentionally not retained or returned."})}}
 			for _,p:=range configPatterns{if p.id=="config.docker-root" {continue};if p.re.MatchString(line){sum:=sha256.Sum256([]byte(trim));findings=append(findings,Finding{RuleID:p.id,Title:p.title,Severity:p.severity,Confidence:"medium",Path:clean,Line:n+1,EvidenceDigest:hex.EncodeToString(sum[:]),Rationale:"Static configuration pattern requires human validation."})}}
 		}
+		base:=strings.ToLower(path.Base(clean))
+		if base=="go.mod" || base=="package.json" || base=="requirements.txt" || base=="pyproject.toml" {
+			for n,line:=range lines {
+				lower:=strings.ToLower(strings.TrimSpace(line))
+				if lower=="" || strings.HasPrefix(lower,"#") || strings.HasPrefix(lower,"//"){continue}
+				if strings.Contains(lower,"@latest") || strings.Contains(lower,"*") || strings.Contains(lower,"git+") || strings.Contains(lower,">=") {
+					sum:=sha256.Sum256([]byte(strings.TrimSpace(line)))
+					findings=append(findings,Finding{RuleID:"dependency.version-range",Title:"Dependency uses a floating or non-reproducible version",Severity:"low",Confidence:"medium",Path:clean,Line:n+1,EvidenceDigest:hex.EncodeToString(sum[:]),Rationale:"Dependency declaration is not pinned to a reproducible release; review the package ecosystem and lockfile."})
+				}
+			}
+		}
 		if strings.EqualFold(path.Base(clean),"Dockerfile")&&!strings.Contains(strings.ToUpper(f.Content),"\nUSER "){sum:=sha256.Sum256([]byte(f.Content));findings=append(findings,Finding{RuleID:"config.docker-root",Title:"Container image may run as root",Severity:"low",Confidence:"low",Path:clean,Line:1,EvidenceDigest:hex.EncodeToString(sum[:]),Rationale:"No USER directive was found; base image defaults and runtime overrides require review."})}
 	}
 	sort.Slice(findings,func(i,j int)bool{if findings[i].Path==findings[j].Path{return findings[i].Line<findings[j].Line};return findings[i].Path<findings[j].Path})
