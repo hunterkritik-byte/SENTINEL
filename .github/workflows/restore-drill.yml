@@ -25,7 +25,6 @@ jobs:
     if: ${{ inputs.confirmation == 'RESTORE_TO_DISPOSABLE_ONLY' && vars.SENTINEL_BACKUP_RUNNER_ENABLED == 'true' }}
     # Isolated runner only; RESTORE_DATABASE_URL must target a disposable DB.
     runs-on: [self-hosted, linux, sentinel-backup]
-    if: ${{ inputs.confirmation == 'RESTORE_TO_DISPOSABLE_ONLY' }}
     timeout-minutes: 90
     env:
       AWS_REGION: ${{ vars.SENTINEL_BACKUP_AWS_REGION }}
