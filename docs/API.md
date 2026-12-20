@@ -29,3 +29,6 @@ See [AI Providers](AI_PROVIDERS.md). Provider keys are configured on the server;
 - `POST /auth/logout` — revokes the server-side session and clears the HttpOnly cookie.
 
 The session cookie is opaque, HttpOnly, SameSite=Lax, Secure by default, and only its SHA-256 digest is stored in PostgreSQL. The Go middleware resolves current organization membership and role on each request. Configure the four `SENTINEL_OIDC_*` variables in `.env.example`. Do not use an HTTP issuer or redirect URL outside local development. E1 remains incomplete until all project/asset reads and writes are tenant-scoped and cross-tenant tests pass.
+
+
+OIDC sessions are intentionally restricted to `GET /api/v1/session` until all project and asset handlers enforce organization scope. Go returns `403` for other OIDC-authenticated API paths during this stage; legacy bearer-token authorization remains a separate compatibility flow.
