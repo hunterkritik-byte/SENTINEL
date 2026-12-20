@@ -169,3 +169,21 @@ func providerKeyHandler(s *Store) http.HandlerFunc {
 		write(w,201,map[string]string{"provider":in.Provider,"last_four":last,"status":"encrypted"})
 	}
 }
+
+func safeFixtureGetHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter,r *http.Request){
+		var out struct{ID string `json:"id"`;ProjectID string `json:"project_id"`;Name string `json:"name"`;Kind string `json:"kind"`;Content string `json:"content"`;SHA256 string `json:"sha256"`}
+		err:=s.db.QueryRow(r.Context(),"SELECT id,project_id,name,fixture_kind,content,sha256 FROM safe_fixtures WHERE id=$1",r.PathValue("id")).Scan(&out.ID,&out.ProjectID,&out.Name,&out.Kind,&out.Content,&out.SHA256)
+		if err!=nil{write(w,404,map[string]string{"error":"fixture not found"});return}
+		write(w,200,out)
+	}
+}
+
+func reproductionArtifactGetHandler(s *Store) http.HandlerFunc {
+	return func(w http.ResponseWriter,r *http.Request){
+		var out struct{ID string `json:"id"`;FindingID string `json:"finding_id"`;ProjectID string `json:"project_id"`;Kind string `json:"kind"`;ContentType string `json:"content_type"`;Content string `json:"content"`;SHA256 string `json:"sha256"`;Notes string `json:"notes"`}
+		err:=s.db.QueryRow(r.Context(),"SELECT id,finding_id,project_id,artifact_kind,content_type,content,sha256,notes FROM reproduction_artifacts WHERE id=$1",r.PathValue("id")).Scan(&out.ID,&out.FindingID,&out.ProjectID,&out.Kind,&out.ContentType,&out.Content,&out.SHA256,&out.Notes)
+		if err!=nil{write(w,404,map[string]string{"error":"reproduction artifact not found"});return}
+		write(w,200,out)
+	}
+}
