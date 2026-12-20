@@ -33,7 +33,7 @@ func agentPlanHandler(s *Store) http.HandlerFunc {
 		in.ID,in.ProjectID,in.AssetID,in.AuthorizationID=clean(in.ID),clean(in.ProjectID),clean(in.AssetID),clean(in.AuthorizationID)
 		if in.ID==""||in.ProjectID==""||in.AssetID==""||in.AuthorizationID=="" { write(w,400,map[string]string{"error":"task, project, asset and authorization identifiers are required"});return }
 		var authorized bool
-		err:=s.db.QueryRow(r.Context(),`SELECT EXISTS(SELECT 1 FROM authorizations WHERE id=$1 AND project_id=$2 AND asset_id=$3 AND revoked_at IS NULL AND expires_at>now())`,in.AuthorizationID,in.ProjectID,in.AssetID).Scan(&authorized)
+		err:=s.db.QueryRow(r.Context(),`SELECT sentinel_authorization_is_current($1,$2,$3)`,in.AuthorizationID,in.ProjectID,in.AssetID).Scan(&authorized)
 		if err!=nil { serverError(w,err);return }
 		if !authorized { write(w,403,map[string]string{"error":"no current authorization matches the exact project and asset"});return }
 		plan,err:=agent.BuildPlan(agent.Task{ID:in.ID,ProjectID:in.ProjectID,AssetID:in.AssetID,AuthorizationID:in.AuthorizationID,Domain:in.Domain,InputRefs:in.InputRefs})
