@@ -69,6 +69,12 @@ func (r *Registry) Register(a Adapter) error {
 	return nil
 }
 func (r *Registry) Get(name string)(Adapter,bool){a,ok:=r.adapters[name];return a,ok}
+func VerifyArtifact(d Descriptor, artifact []byte) error {
+	sum:=sha256.Sum256(artifact)
+	if hex.EncodeToString(sum[:])!=d.ArtifactDigest { return errors.New("adapter artifact digest mismatch") }
+	return nil
+}
+
 func InputDigest(input map[string]string) string {
 	h:=sha256.New()
 	keys:=make([]string,0,len(input));for k:=range input{keys=append(keys,k)}
