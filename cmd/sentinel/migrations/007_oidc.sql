@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS oidc_login_states (
   state_hash TEXT PRIMARY KEY,
   nonce TEXT NOT NULL,
   pkce_verifier TEXT NOT NULL,
+  browser_hash TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
