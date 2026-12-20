@@ -157,6 +157,12 @@ func requestProjectID(r *http.Request,s *Store)(string,error) {
 		resourceID=strings.TrimPrefix(path,"/api/v1/remediations/");query="SELECT project_id FROM remediation_items WHERE id=$1"
 	case strings.HasPrefix(path,"/api/v1/fixtures/"):
 		resourceID=strings.TrimPrefix(path,"/api/v1/fixtures/");query="SELECT project_id FROM safe_fixtures WHERE id=$1"
+	case strings.HasPrefix(path,"/api/v1/jobs/"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/jobs/");resourceID=strings.TrimSuffix(resourceID,"/approve");query="SELECT project_id FROM jobs WHERE id=$1"
+	case strings.HasPrefix(path,"/api/v1/authorizations/"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/authorizations/");resourceID=strings.TrimSuffix(resourceID,"/revoke");query="SELECT project_id FROM authorizations WHERE id=$1"
+	case strings.HasPrefix(path,"/api/v1/disclosures/"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/disclosures/");resourceID=strings.TrimSuffix(resourceID,"/review");query="SELECT rd.project_id FROM disclosure_reviews dr JOIN report_drafts rd ON rd.id=dr.report_id WHERE dr.id=$1"
 	}
 	if query!="" && resourceID!="" { var id string;err:=s.db.QueryRow(r.Context(),query,resourceID).Scan(&id);return id,err }
 	if r.Method==http.MethodGet || r.Method==http.MethodHead { return "",nil }
@@ -165,5 +171,6 @@ func requestProjectID(r *http.Request,s *Store)(string,error) {
 	if json.Unmarshal(body,&fields)!=nil { return "",nil }
 	for _,key:=range []string{"project_id"} { var value string;if raw:=fields[key];len(raw)>0 && json.Unmarshal(raw,&value)==nil && clean(value)!="" { return clean(value),nil } }
 	if raw:=fields["finding_id"];len(raw)>0 { var id string;if json.Unmarshal(raw,&id)==nil && id!="" { var project string;err=s.db.QueryRow(r.Context(),"SELECT project_id FROM findings WHERE id=$1",id).Scan(&project);return project,err } }
+	if raw:=fields["report_id"];len(raw)>0 { var id string;if json.Unmarshal(raw,&id)==nil && id!="" { var project string;err=s.db.QueryRow(r.Context(),"SELECT project_id FROM report_drafts WHERE id=$1",id).Scan(&project);return project,err } }
 	return "",nil
 }
