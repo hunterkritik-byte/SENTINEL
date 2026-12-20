@@ -78,6 +78,11 @@ func newHandler(s *Store)http.Handler{
   out:=[]Project{};for rows.Next(){var p Project;if err=rows.Scan(&p.ID,&p.Name,&p.Owner,&p.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,p)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
  })
  mux.HandleFunc("GET /api/v1/projects/{project}/members",projectMemberHandler(s))
+ mux.HandleFunc("GET /api/v1/projects/{project}/emergency-stop",projectEmergencyStopHandler(s))
+ mux.HandleFunc("POST /api/v1/projects/{project}/emergency-stop",projectEmergencyStopHandler(s))
+ mux.HandleFunc("GET /api/v1/projects/{project}/asset-scope",projectAssetScopeHandler(s))
+ mux.HandleFunc("POST /api/v1/projects/{project}/asset-scope",projectAssetScopeHandler(s))
+ mux.HandleFunc("DELETE /api/v1/projects/{project}/asset-scope/{asset}",projectAssetScopeHandler(s))
  mux.HandleFunc("POST /api/v1/projects/{project}/members",projectMemberHandler(s))
  mux.HandleFunc("DELETE /api/v1/projects/{project}/members/{subject}",projectMemberHandler(s))
  mux.HandleFunc("POST /api/v1/projects",func(w http.ResponseWriter,r *http.Request){
