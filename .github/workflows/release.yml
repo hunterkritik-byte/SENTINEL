@@ -39,6 +39,7 @@ jobs:
           if [ "${{ matrix.goos }}" = "windows" ]; then ext=".exe"; fi
           GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "dist/package/sentinel${ext}" ./cmd/sentinel
           GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "dist/package/sentinelctl${ext}" ./cmd/sentinelctl
+          GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "dist/package/sentinel-worker${ext}" ./cmd/sentinel-worker
           cp README.md dist/package/
           cp -R scripts cmd internal dist/package/
           cp Dockerfile docker-compose.yml go.mod .env.example dist/package/
