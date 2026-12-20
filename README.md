@@ -27,6 +27,9 @@ SENTINEL is an AI-assisted security research platform being developed for author
 - [Contributing](CONTRIBUTING.md)
 - [Tool governance](docs/TOOL_GOVERNANCE.md)
 - [MCP server](mcp/README.md)
+- [AI provider configuration](docs/AI_PROVIDERS.md)
+- [Enterprise capabilities](docs/ENTERPRISE.md)
+- [Specialist agents](agents/README.md)
 
 ## Vision
 
