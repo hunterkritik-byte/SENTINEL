@@ -5,7 +5,7 @@
 
 SENTINEL is an AI-assisted security research platform being developed for authorized enterprise security assessments. It aims to connect asset intelligence, code and configuration analysis, evidence management, safe validation, remediation guidance, and responsible disclosure in one auditable workflow.
 
-> **Status: Early development / local MVP.** PostgreSQL-backed project, asset and finding APIs, an embedded web dashboard, a policy-only agent chat endpoint, a small CLI, and Windows development scripts are present. This is not a production-ready scanner or penetration-testing framework.
+> **Status: Early development / controlled local prototype.** The repository includes PostgreSQL-backed project, asset and finding APIs; a web dashboard; a policy-only agent endpoint; an approval-gated evidence upload flow; an isolated metadata worker for evidence integrity checks; a CLI; Windows scripts; CI; and release packaging. It is not a production-ready scanner or penetration-testing framework.
 
 ## Contents
 - [Vision](#vision)
@@ -428,3 +428,136 @@ The evidence command calculates a SHA-256 digest locally. It does not upload evi
 ## Release packages
 
 Push a version tag such as `v0.1.0` to trigger `.github/workflows/release.yml`. The workflow builds Windows amd64, Linux amd64, and macOS arm64 application and CLI binaries, packages the runtime files, and publishes release assets. Releases are build artifacts, not a claim of production security readiness.
+
+
+# Worker, scope, evidence and skills
+
+## Isolated worker model
+
+The API and worker are separate processes. The API is the control plane: it records project and asset metadata, creates authorization records, stores job requests, and requires an approval credential for protected operations. The worker is the execution plane: it polls PostgreSQL for approved jobs, claims one job transactionally using row locking, checks the linked authorization is current and matches the exact project and asset, and performs only an allowlisted operation.
+
+The current worker supports one operation: **evidence integrity verification**. It reads one evidence object from the private evidence volume, recomputes SHA-256, compares the digest with database metadata, and records a structured result. It does not run shell commands, scanners, browser automation, arbitrary plugins, or network requests. Unknown job kinds are rejected.
+
+This is a deliberately narrow first worker. It establishes the queue, approval, scope-binding, and evidence-integrity foundations before any future assessment adapter is considered.
+
+## Authorization and human approval
+
+Protected endpoints require the `X-Sentinel-Approval` header matching `SENTINEL_APPROVAL_TOKEN`. This is a local development gate, **not production identity or RBAC**. The `approved_by` and `requested_by` values are supplied by the caller and are not cryptographically tied to a verified person. Do not treat this shared token as enterprise-grade human approval.
+
+A job is bound to:
+- exact project ID;
+- exact asset ID;
+- exact authorization record ID;
+- allowlisted job kind;
+- evidence object ID for integrity verification.
+
+The authorization must be unexpired and not revoked when the job is created, when it is approved, and when the worker claims it. A job remains pending until the separate approval endpoint is called. Approval does not widen scope or authorize other assets.
+
+### Protected API examples
+
+Set a local token in `.env` first. Never commit it.
+
+Create an authorization for a registered project and asset:
+
+~~~bash
+curl -X POST http://127.0.0.1:8080/api/v1/authorizations \
+  -H "Content-Type: application/json" \
+  -H "X-Sentinel-Approval: $SENTINEL_APPROVAL_TOKEN" \
+  -d '{
+    "id":"auth-demo-1",
+    "project_id":"demo",
+    "asset_id":"demo-repository",
+    "approved_by":"local-reviewer",
+    "expires_at":"2030-01-01T00:00:00Z"
+  }'
+~~~
+
+Upload a small, redacted evidence object as base64:
+
+~~~bash
+EVIDENCE_B64=$(printf 'redacted local fixture evidence' | base64 -w0)
+curl -X POST http://127.0.0.1:8080/api/v1/evidence \
+  -H "Content-Type: application/json" \
+  -H "X-Sentinel-Approval: $SENTINEL_APPROVAL_TOKEN" \
+  -d "{\"id\":\"evidence-demo-1\",\"project_id\":\"demo\",\"created_by\":\"researcher\",\"media_type\":\"text/plain\",\"data_base64\":\"$EVIDENCE_B64\"}"
+~~~
+
+Create a pending integrity job:
+
+~~~bash
+curl -X POST http://127.0.0.1:8080/api/v1/jobs \
+  -H "Content-Type: application/json" \
+  -H "X-Sentinel-Approval: $SENTINEL_APPROVAL_TOKEN" \
+  -d '{
+    "id":"job-demo-1",
+    "project_id":"demo",
+    "asset_id":"demo-repository",
+    "authorization_id":"auth-demo-1",
+    "kind":"evidence_integrity",
+    "requested_by":"researcher",
+    "evidence_id":"evidence-demo-1"
+  }'
+~~~
+
+Approve it as a separate human-review step:
+
+~~~bash
+curl -X POST http://127.0.0.1:8080/api/v1/jobs/job-demo-1/approve \
+  -H "Content-Type: application/json" \
+  -H "X-Sentinel-Approval: $SENTINEL_APPROVAL_TOKEN" \
+  -d '{"approved_by":"reviewer"}'
+~~~
+
+The worker will claim the approved job and verify the stored digest. These examples demonstrate the local workflow only; the shared-token identity model is not suitable for a real multi-user environment.
+
+## Evidence storage
+
+Evidence bytes are stored outside the web root in a private, content-addressed directory. The storage adapter:
+- limits an object to 512 KiB in the current JSON API;
+- creates private directories and files with restrictive permissions;
+- calculates SHA-256 before storage;
+- uses a digest-derived storage key;
+- avoids exposing raw evidence through a public static route.
+
+The database stores evidence ID, project ID, optional finding ID, digest, size, media type, storage key, creator label, and timestamp. The worker mounts the evidence volume read-only. A matching digest confirms byte integrity only; it does not prove that a finding is valid, exploitable, or impactful.
+
+Production evidence storage still needs encryption at rest, managed keys, authenticated per-project access, retention and deletion controls, tamper-evident audit events, backup/restore verification, and a secure evidence download service.
+
+## AI skills and tool catalogue
+
+The `skills/` directory contains declarative skill contracts and a catalogue manifest. The initial skill definitions are:
+- `source-review`: analyze supplied source and diffs without fetching arbitrary repositories;
+- `dependency-review`: inspect supplied SBOMs and lockfiles without installing packages;
+- `configuration-review`: review supplied configuration files without connecting to infrastructure;
+- `secret-hygiene`: detect and redact likely secrets in supplied content;
+- `evidence-integrity`: verify stored evidence hashes;
+- `report-draft`: prepare evidence-backed report drafts for human review.
+
+A skill is a capability contract, not an unrestricted prompt or shell script. Each adapter must declare inputs, outputs, permissions, network requirements, resource budgets, provenance, version, and review requirements. The model cannot approve jobs, change authorization scope, or submit reports.
+
+## Traffic handling policy
+
+The future traffic handler is specified in [docs/TRAFFIC_GOVERNANCE.md](docs/TRAFFIC_GOVERNANCE.md), but active traffic execution is intentionally **not implemented**. Any future request executor must require an exact destination allowlist, explicit permitted methods, a time window, rate and concurrency ceilings, emergency stop, network egress restrictions, and separate human approval. Redirects and DNS changes must not expand scope.
+
+## Documentation map
+
+| Document | Purpose |
+|---|---|
+| [Architecture](docs/ARCHITECTURE.md) | Components, data flow and trust boundaries |
+| [Security model](docs/SECURITY_MODEL.md) | Authorization, approvals, worker isolation and threat controls |
+| [Worker adapters](docs/WORKER_ADAPTERS.md) | Skill and adapter contract |
+| [Traffic governance](docs/TRAFFIC_GOVERNANCE.md) | Future traffic policy requirements |
+| [Operations](docs/OPERATIONS.md) | Deployment, backups and incident handling |
+| [Skill catalogue](skills/manifest.yaml) | Declarative capability manifest |
+
+## Local environment
+
+On Windows, run `scripts\\run-windows.bat`. It creates a local `.env` from `.env.example` if one does not exist and opens it for editing. Replace the sample approval token and database password before continuing. The Compose stack binds the API and PostgreSQL ports to localhost and shares a private evidence volume between the API and read-only worker.
+
+The worker can be inspected separately with:
+
+~~~bash
+docker compose logs -f sentinel-worker
+~~~
+
+The API and worker are separate containers built from the same image. The worker has a read-only root filesystem, dropped Linux capabilities, no-new-privileges, and a read-only evidence mount. These are useful baseline controls, not a substitute for hardened container isolation, seccomp/AppArmor policy, resource quotas, and an explicit egress-deny network policy.
