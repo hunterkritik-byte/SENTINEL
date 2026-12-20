@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS ai_usage (
   model TEXT NOT NULL,
   input_tokens INTEGER NOT NULL CHECK(input_tokens >= 0),
   output_tokens INTEGER NOT NULL CHECK(output_tokens >= 0),
+  estimated_cost_usd NUMERIC(12,6) NOT NULL DEFAULT 0 CHECK(estimated_cost_usd >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS ai_usage_subject_day_idx ON ai_usage(subject, created_at);
