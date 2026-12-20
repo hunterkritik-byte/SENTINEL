@@ -14,7 +14,7 @@ func repositoryAnalysisHandler(s *Store) http.HandlerFunc {
 		if !decode(w,r,&in){return};in.ProjectID=clean(in.ProjectID);in.AssetID=clean(in.AssetID)
 		if in.ProjectID==""||in.AssetID==""||len(in.Files)==0||len(in.Files)>256{write(w,http.StatusBadRequest,map[string]string{"error":"project_id, repository asset_id, and 1-256 files are required"});return}
 		total:=0;for _,f:=range in.Files{total+=len(f.Path)+len(f.Content);if len(f.Path)>512{write(w,http.StatusBadRequest,map[string]string{"error":"file path too long"});return}}
-		if total>2<<20{write(w,http.StatusRequestEntityTooLarge,map[string]string{"error":"repository analysis input exceeds 2 MiB"});return}
+		if total>1<<20{write(w,http.StatusRequestEntityTooLarge,map[string]string{"error":"repository analysis input exceeds 1 MiB"});return}
 		var kind string
 		if err:=s.db.QueryRow(r.Context(),"SELECT kind FROM assets WHERE id=$1 AND project_id=$2",in.AssetID,in.ProjectID).Scan(&kind);err!=nil{write(w,http.StatusNotFound,map[string]string{"error":"repository asset not found in project"});return}
 		if kind!="repository"{write(w,http.StatusBadRequest,map[string]string{"error":"analysis asset must be a repository"});return}
