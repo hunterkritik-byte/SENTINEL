@@ -47,5 +47,8 @@ jobs:
         run: go test -race -cover ./...
       - name: Static analysis
         run: go vet ./...
-      - name: Build
-        run: go build -trimpath -o dist/sentinel ./cmd/sentinel
+      - name: Build API and CLI
+        run: |
+          mkdir -p dist
+          go build -trimpath -o dist/sentinel ./cmd/sentinel
+          go build -trimpath -o dist/sentinelctl ./cmd/sentinelctl
