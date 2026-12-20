@@ -141,6 +141,8 @@ docker compose up --build
 
 The API listens on localhost port 8080. The Compose stack starts PostgreSQL, the API, and the isolated evidence worker.
 
+Before using API routes, copy `.env.example` to `.env` and replace the sample values for `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, `SENTINEL_VIEWER_TOKEN`, and `SENTINEL_APPROVAL_TOKEN` with four different long random secrets. Restart the stack after changing tokens. API calls use `Authorization: Bearer YOUR_ROLE_TOKEN`; protected approval operations also require `X-Sentinel-Approval`.
+
 ~~~bash
 curl http://localhost:8080/healthz
 ~~~
@@ -547,7 +549,7 @@ The future traffic handler is specified in [docs/TRAFFIC_GOVERNANCE.md](docs/TRA
 | [Security model](docs/SECURITY_MODEL.md) | Authorization, approvals, worker isolation and threat controls |
 | [Worker adapters](docs/WORKER_ADAPTERS.md) | Skill and adapter contract |
 | [Traffic governance](docs/TRAFFIC_GOVERNANCE.md) | Future traffic policy requirements |
-| [Operations](docs/OPERATIONS.md) | Deployment, backups and incident handling |\n| [API reference](docs/API.md) | Endpoint contracts and error behavior |\n| [Deployment](docs/DEPLOYMENT.md) | Local Compose and production readiness checklist |
+| [Operations](docs/OPERATIONS.md) | Deployment, backups and incident handling |\n| [API reference](docs/API.md) | Endpoint contracts and error behavior |\n| [Deployment](docs/DEPLOYMENT.md) | Local Compose and production readiness checklist |\n| [Agentic activity detection](docs/AGENTIC_ACTIVITY_DETECTION.md) | Telemetry schema, baselines, correlation rules and limitations |
 | [Skill catalogue](skills/manifest.yaml) | Declarative capability manifest |
 
 ## Local environment
