@@ -40,7 +40,7 @@ func eventIngestHandler(s *Store) http.HandlerFunc {
 		}
 		if len(in.Actor)>256||len(in.Resource)>512||len(in.Metadata)>32 { write(w,400,map[string]string{"error":"event fields exceed limits"}); return }
 		var authorized bool
-		err:=s.db.QueryRow(r.Context(),`SELECT EXISTS(SELECT 1 FROM authorizations WHERE id=$1 AND project_id=$2 AND asset_id=$3 AND revoked_at IS NULL AND expires_at>now())`,in.AuthorizationID,in.ProjectID,in.AssetID).Scan(&authorized)
+		err:=s.db.QueryRow(r.Context(),`SELECT sentinel_authorization_is_current($1,$2,$3)`,in.AuthorizationID,in.ProjectID,in.AssetID).Scan(&authorized)
 		if err!=nil { serverError(w,err); return }
 		if !authorized { write(w,403,map[string]string{"error":"current authorization must match exact project and asset"}); return }
 		if in.EvidenceID!="" {
