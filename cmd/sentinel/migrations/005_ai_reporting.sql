@@ -39,3 +39,12 @@ CREATE TABLE IF NOT EXISTS disclosure_reviews (
   CHECK(channel IN ('vendor_portal','email','private_program'))
 );
 CREATE INDEX IF NOT EXISTS disclosure_reviews_report_idx ON disclosure_reviews(report_id,status);
+
+CREATE TABLE IF NOT EXISTS ai_budget_reservations (
+  id TEXT PRIMARY KEY,
+  subject TEXT NOT NULL,
+  reserved_tokens INTEGER NOT NULL CHECK(reserved_tokens > 0),
+  reserved_cost_usd NUMERIC(12,6) NOT NULL DEFAULT 0 CHECK(reserved_cost_usd >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS ai_budget_reservations_subject_idx ON ai_budget_reservations(subject,created_at);
