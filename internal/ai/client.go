@@ -64,7 +64,7 @@ func NewWithAPIKey(provider, apiKey string) (*HTTPClient,error) {
 	mode:=provider
 	switch provider {
 	case "openai":
-		endpoint=os.Getenv("SENTINEL_OPENAI_BASE_URL");if endpoint==""{endpoint="https://api.openai.com/v1"};model=os.Getenv("SENTINEL_OPENAI_MODEL")
+		endpoint=os.Getenv("SENTINEL_OPENAI_BASE_URL");if endpoint==""{endpoint="https://api.openai.com/v1"};model=os.Getenv("SENTINEL_OPENAI_MODEL");mode="openai-compatible"
 	case "anthropic":
 		endpoint=os.Getenv("SENTINEL_ANTHROPIC_ENDPOINT");if endpoint==""{endpoint="https://api.anthropic.com/v1/messages"};model=os.Getenv("SENTINEL_ANTHROPIC_MODEL")
 	case "google":
