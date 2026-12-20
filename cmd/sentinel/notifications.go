@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/hunterkritik-byte/SENTINEL/internal/auth"
 )
 
 func notificationEnqueueHandler(s *Store) http.HandlerFunc {
@@ -26,4 +25,3 @@ func notificationEnqueueHandler(s *Store) http.HandlerFunc {
 	}
 }
 
-var _ = auth.Analyst
