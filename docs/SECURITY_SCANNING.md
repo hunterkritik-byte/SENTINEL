@@ -44,7 +44,7 @@ Before registering an adapter in Go, deployment code must call `tooladapter.Veri
 - `SignerWorkflow`: exact workflow identity, such as `hunterkritik-byte/SENTINEL/.github/workflows/adapter-release.yml`.
 - `SourceRef`: exact approved tag or branch ref.
 
-The verifier invokes `gh attestation verify`, requires the artifact to be a regular file, and hashes the exact bytes after verification. The resulting `VerifiedProvenance` has private fields; `Registry.Register` rejects absent or digest-mismatched provenance. The deployment environment must provide an authenticated GitHub CLI with permission to verify attestations. Do not accept the policy values from the adapter package, user request, or untrusted repository metadata.
+The verifier invokes `gh attestation verify` with the exact certificate identity (`https://github.com/{repository}/{workflow}@{source-ref}`), GitHub OIDC issuer, and the no-self-hosted-runner policy. It only accepts `refs/tags/adapter-v*` from a workflow inside the configured repository. It requires the artifact to be a regular file and hashes the exact bytes after verification. The resulting `VerifiedProvenance` has private fields; `Registry.Register` rejects absent or digest-mismatched provenance. The deployment environment must provide an authenticated GitHub CLI with permission to verify attestations. Do not accept the policy values from the adapter package, user request, or untrusted repository metadata.
 
 ## Scope and limits
 
