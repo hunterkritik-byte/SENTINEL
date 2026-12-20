@@ -32,3 +32,25 @@ The session cookie is opaque, HttpOnly, SameSite=Lax, Secure by default, and onl
 
 
 OIDC sessions are intentionally restricted to `GET /api/v1/session` until all project and asset handlers enforce organization scope. Go returns `403` for other OIDC-authenticated API paths during this stage; legacy bearer-token authorization remains a separate compatibility flow.
+
+## Research quality and reproducibility endpoints
+
+- POST /api/v1/findings/correlate with {"finding_id":"..."} computes deterministic title/evidence token-overlap suggestions within the same project. It never merges findings.
+- POST /api/v1/correlations/{id}/review with {"decision":"confirmed_duplicate|not_duplicate|dismissed"} records an administrator decision.
+- GET /api/v1/fixtures?project_id=... lists static fixtures; POST /api/v1/fixtures stores JSON, HTTP transcript, log sample, or text fixtures (maximum 64 KiB). Fixtures are offline data only; the API does not execute them or make network requests.
+- POST /api/v1/validation-reviews creates an independent review request with evidence references. POST /api/v1/validation-reviews/{id}/review requires an administrator other than the requester.
+- POST /api/v1/finding-assessments records confidence, severity, impact, prerequisites and evidence-backed rationales. Assessments are human-authored; no severity is automatically inferred.
+- POST /api/v1/findings/{id}/artifacts stores bounded text/JSON/HTTP transcript/log/patch artifacts (maximum 512 KiB) with SHA-256. Executable and binary artifacts are not accepted. GET lists artifact metadata.
+
+## Per-user AI provider key vault
+
+- POST /api/v1/keys with {"provider":"openai","key":"..."} stores an authenticated encrypted key for the current principal.
+- GET /api/v1/keys returns provider and last-four metadata only.
+- DELETE /api/v1/keys/{provider} removes the current principal's key.
+- Configure SENTINEL_VAULT_MASTER_KEY as base64-encoded 32-byte key material from a deployment secret manager. AES-256-GCM associated data binds ciphertext to both user subject and provider. Keys are never returned by the API. AI analysis uses a user's stored key when one exists, otherwise the existing server-level provider configuration.
+- This first implementation uses a deployment-held master key, not a managed KMS. Production key rotation, KMS/HSM integration, and per-user project/org authorization remain required.
+
+## Audit chain
+
+- GET /api/v1/audit/verify checks the sequential SHA-256 chain and database head.
+- Authenticated API requests append chained records in PostgreSQL. Ordinary UPDATE/DELETE operations are rejected by a database trigger. This is tamper-evident, not immutable against a PostgreSQL superuser or infrastructure administrator; production requires externally signed/checkpointed heads and off-host retention.
