@@ -76,7 +76,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			write(w, http.StatusForbidden, map[string]string{"error": "same-origin request required for cookie-authenticated mutations"})
 			return
 		}
-		if usingOIDC && r.URL.Path != "/api/v1/session" {
+		if usingOIDC && r.URL.Path != "/api/v1/session" && r.URL.Path != "/api/v1/keys" && !strings.HasPrefix(r.URL.Path, "/api/v1/keys/") {
 			write(w, http.StatusForbidden, map[string]string{"error": "OIDC session access is limited until organization-scoped project and asset authorization is enabled"})
 			return
 		}
