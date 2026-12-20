@@ -10,6 +10,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/sentinelctl ./cmd/
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /out/sentinel-notifier ./cmd/sentinel-notifier
 RUN mkdir -p /out/evidence && chown 65532:65532 /out/evidence
 
+#checkov:skip=CKV_DOCKER_2:Distroless runtime intentionally omits shell and HTTP client; health is monitored externally.
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/sentinel /sentinel
 COPY --from=build /out/sentinel-worker /sentinel-worker
