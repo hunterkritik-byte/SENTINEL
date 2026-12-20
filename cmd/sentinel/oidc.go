@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -33,8 +34,8 @@ func readOIDCSettings() (oidcSettings, error) {
 	if s.issuer == "" || s.clientID == "" || s.clientSecret == "" || s.redirectURL == "" {
 		return s, errors.New("OIDC is not fully configured")
 	}
-	if !strings.HasPrefix(s.issuer, "https://") || !strings.HasPrefix(s.redirectURL, "https://") {
-		return s, errors.New("OIDC issuer and redirect URL must use HTTPS")
+	if !validOIDCURL(s.issuer, s.secureCookie) || !validOIDCURL(s.redirectURL, s.secureCookie) {
+		return s, errors.New("OIDC issuer and redirect URL must use HTTPS (localhost HTTP is allowed only with SENTINEL_COOKIE_SECURE=false)")
 	}
 	return s, nil
 }
@@ -120,3 +121,12 @@ func oidcSessionPrincipal(ctx context.Context,s *Store,r *http.Request)(auth.Pri
 	return p,true
 }
 
+
+func validOIDCURL(raw string, allowLocalHTTP bool) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" { return false }
+	if u.Scheme == "https" { return true }
+	if !allowLocalHTTP || u.Scheme != "http" { return false }
+	host := strings.ToLower(u.Hostname())
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
