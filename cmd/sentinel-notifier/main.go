@@ -55,7 +55,7 @@ func runBatch(ctx context.Context,db *pgxpool.Pool,client *http.Client)error{
 			FROM notification_deliveries d JOIN integration_configs i ON i.id=d.integration_id
 			JOIN notification_outbox o ON o.id=d.outbox_id
 			WHERE d.status IN ('pending','failed') AND d.next_attempt_at<=now() AND d.attempts<8
-			ORDER BY d.id FOR UPDATE OF d SKIP LOCKED LIMIT 1`).Scan(&d.ID,&d.OutboxID,&d.IntegrationID,&d.Provider,&d.SecretReference,&d.EventType,&d.Payload,new(string),&d.Settings,&d.Attempts)
+			ORDER BY d.id LIMIT 1 FOR UPDATE OF d SKIP LOCKED`).Scan(&d.ID,&d.OutboxID,&d.IntegrationID,&d.Provider,&d.SecretReference,&d.EventType,&d.Payload,new(string),&d.Settings,&d.Attempts)
 		if errors.Is(err,pgx.ErrNoRows){_ = tx.Rollback(ctx);break};if err!=nil{_ = tx.Rollback(ctx);return err}
 		_,err=tx.Exec(ctx,"UPDATE notification_deliveries SET status='pending',attempts=attempts+1 WHERE id=$1",d.ID)
 		if err!=nil{_ = tx.Rollback(ctx);return err}
