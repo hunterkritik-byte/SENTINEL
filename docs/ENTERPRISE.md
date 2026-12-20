@@ -136,3 +136,8 @@ Project emergency stop requires an administrator and a reason. When active, muta
 ## Versioned source analysis
 
 A versioned, read-only adapter contract is available in `internal/tooladapter`. Registration requires interface version `v1`, a SHA-256 artifact digest, and an adapter that declares itself read-only and without network access. The initial offline repository analyzer is in `internal/repoaudit` and is exposed through `POST /api/v1/repository-analysis`. It analyzes only caller-supplied source snapshots for selected secret patterns, floating dependency declarations, TLS verification settings, wildcard CORS and container user configuration. Findings contain path/line and content digests, never raw credential values. This is a bounded initial ruleset, not a complete SAST, SCA, secret-scanning or IaC product; lockfile-aware dependency advisories and verified adapter artifact signing remain future work.
+
+
+## SCA, SAST, IaC and adapter provenance
+
+See [docs/SECURITY_SCANNING.md](SECURITY_SCANNING.md) for OSV-backed dependency advisory scanning, Go vulnerability reachability, Semgrep SAST/secrets checks, Checkov infrastructure scanning, and GitHub Artifact Attestation enforcement before adapter registration. npm lockfiles are currently generated in CI rather than committed, so reproducible dependency pinning remains an explicit follow-up.
