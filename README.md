@@ -31,7 +31,7 @@ SENTINEL is an AI-assisted security research platform being developed for author
 - [Enterprise capabilities](docs/ENTERPRISE.md)
 - [Specialist agents](agents/README.md)
 - [Agent orchestration and safety model](docs/AGENT_ORCHESTRATION.md)
-- [ARTEX-informed defensive monitoring](docs/ARTEX_DEFENDER_PLAYBOOK.md)\n- [Agent orchestration and safety model](docs/AGENT_ORCHESTRATION.md)\n- [ARTEX-informed defensive monitoring](docs/ARTEX_DEFENDER_PLAYBOOK.md)
+- [ARTEX-informed defensive monitoring](docs/ARTEX_DEFENDER_PLAYBOOK.md)
 - [Recursive self-improvement](recursive-self-improvement.md)
 
 ## Vision
