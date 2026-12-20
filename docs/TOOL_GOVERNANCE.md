@@ -43,7 +43,9 @@ The existing policy-only traffic planner validates proposed plans but does not s
 
 ## MCP boundary
 
-The MCP server exposes only a fixed list of SENTINEL API read operations. It does not expose generic `fetch(url)`, shell, SQL, file-write, scanner, or tool-discovery endpoints. It talks only to the configured SENTINEL API origin and forwards a preconfigured bearer token. Tool arguments cannot override the API origin or authorization header.
+The MCP server exposes only four fixed SENTINEL API read operations, guarded by a compile-time allowlist. It does not expose generic `fetch(url)`, shell, SQL, file-write, scanner, or tool-discovery endpoints. It talks only to the configured SENTINEL API origin and forwards a preconfigured viewer bearer token. Tool arguments cannot override the API origin or authorization header. Requests have a five-second timeout and responses are capped at 512 KiB.
+
+The Go package `internal/toolguard` provides a deterministic fail-closed policy evaluator for future adapters. It checks manifest identity/version, capability, role, target type, exact target binding, current authorization, timeout, output budget, deployment mode, and independent approval. It is a policy library and is not yet connected to an active tool dispatcher because active assessment tools do not exist in this prototype. `tools/manifest.yaml` documents the currently allowed MCP read operations; the TypeScript server enforces its matching allowlist.
 
 ## Audit and failure behavior
 
