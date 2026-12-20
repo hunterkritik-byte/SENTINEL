@@ -16,7 +16,8 @@ SENTINEL is an AI-assisted security research platform being developed for author
 - [Quick start](#quick-start)
 - [API reference](#api-reference)
 - [Tool integrations](#tool-integrations)
-- [AI strategy](#ai-strategy)\n- [Multi-agent security intelligence](#multi-agent-security-intelligence)
+- [AI strategy](#ai-strategy)
+- [Multi-agent security intelligence](#multi-agent-security-intelligence)
 - [Finding lifecycle](#finding-lifecycle)
 - [Evidence and disclosure](#evidence-and-disclosure)
 - [Roadmap](#roadmap)
@@ -179,8 +180,13 @@ The API is backed by persistent PostgreSQL storage and requires a bearer API tok
 | POST | /api/v1/projects | Create a project |
 | GET | /api/v1/assets | List assets |
 | POST | /api/v1/assets | Register an asset |
-| GET | /api/v1/findings | List findings |\n| POST | /api/v1/agent/chat | Server-side policy guidance (no model call) |\n| POST | /api/v1/agent/plan | Authorization-scoped, non-executing multi-agent plan |
-| POST | /api/v1/findings | Create a finding |\n| POST | /api/v1/events | Ingest an authorized, redacted telemetry event |\n| GET | /api/v1/detections?project_id=ID | List explainable detection findings |\n| POST | /api/v1/baselines | Configure a reviewed behavioral baseline (admin) |
+| GET | /api/v1/findings | List findings |
+| POST | /api/v1/agent/chat | Server-side policy guidance (no model call) |
+| POST | /api/v1/agent/plan | Authorization-scoped, non-executing multi-agent plan |
+| POST | /api/v1/findings | Create a finding |
+| POST | /api/v1/events | Ingest an authorized, redacted telemetry event |
+| GET | /api/v1/detections?project_id=ID | List explainable detection findings |
+| POST | /api/v1/baselines | Configure a reviewed behavioral baseline (admin) |
 
 Create a project:
 
@@ -549,7 +555,10 @@ The future traffic handler is specified in [docs/TRAFFIC_GOVERNANCE.md](docs/TRA
 | [Security model](docs/SECURITY_MODEL.md) | Authorization, approvals, worker isolation and threat controls |
 | [Worker adapters](docs/WORKER_ADAPTERS.md) | Skill and adapter contract |
 | [Traffic governance](docs/TRAFFIC_GOVERNANCE.md) | Future traffic policy requirements |
-| [Operations](docs/OPERATIONS.md) | Deployment, backups and incident handling |\n| [API reference](docs/API.md) | Endpoint contracts and error behavior |\n| [Deployment](docs/DEPLOYMENT.md) | Local Compose and production readiness checklist |\n| [Agentic activity detection](docs/AGENTIC_ACTIVITY_DETECTION.md) | Telemetry schema, baselines, correlation rules and limitations |
+| [Operations](docs/OPERATIONS.md) | Deployment, backups and incident handling |
+| [API reference](docs/API.md) | Endpoint contracts and error behavior |
+| [Deployment](docs/DEPLOYMENT.md) | Local Compose and production readiness checklist |
+| [Agentic activity detection](docs/AGENTIC_ACTIVITY_DETECTION.md) | Telemetry schema, baselines, correlation rules and limitations |
 | [Skill catalogue](skills/manifest.yaml) | Declarative capability manifest |
 
 ## Local environment
