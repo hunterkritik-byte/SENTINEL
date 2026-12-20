@@ -46,7 +46,7 @@ func scimHandler(s *Store) http.HandlerFunc {
 			in.ExternalID=strings.TrimSpace(in.ExternalID);in.UserName=strings.ToLower(strings.TrimSpace(in.UserName))
 			issuer:=strings.TrimSpace(os.Getenv("SENTINEL_OIDC_ISSUER"))
 			if issuer==""||in.ExternalID==""||in.UserName==""||!strings.Contains(in.UserName,"@"){write(w,400,map[string]string{"detail":"OIDC issuer must be configured and externalId (IdP subject) plus a valid userName email are required"});return}
-			identityID:=tokenDigest(issuer+"\\x00"+in.ExternalID)
+			identityID:=tokenDigest(issuer+"\x00"+in.ExternalID)
 			active:=true;if in.Active!=nil{active=*in.Active}
 			tx,err:=s.db.Begin(r.Context());if err!=nil{serverError(w,err);return};defer tx.Rollback(r.Context())
 			_,err=tx.Exec(r.Context(),`INSERT INTO oidc_identities(id,issuer,subject,email,email_verified) VALUES($1,$2,$3,$4,true)
@@ -61,7 +61,7 @@ func scimHandler(s *Store) http.HandlerFunc {
 			status:="suspended";if *in.Active{status="active"}
 			tag,err:=s.db.Exec(r.Context(),"UPDATE scim_users SET active=$2,updated_at=now() WHERE identity_id=$1",id,*in.Active);if err!=nil{serverError(w,err);return}
 			if tag.RowsAffected()==0{write(w,404,map[string]string{"detail":"SCIM user not found"});return}
-			if _,err=s.db.Exec(r.Context(),"UPDATE organization_members SET status=$2 WHERE subject=$1",id,status);err!=nil{serverError(w,err);return}
+			if _,err=s.db.Exec(r.Context(),`UPDATE organization_members om SET status=$2 WHERE om.subject=$1 AND ($2='suspended' OR EXISTS (SELECT 1 FROM scim_group_members gm JOIN scim_groups g ON g.id=gm.group_id WHERE gm.identity_id=om.subject AND g.organization_id=om.organization_id))`,id,status);err!=nil{serverError(w,err);return}
 			write(w,200,map[string]any{"id":id,"active":*in.Active})
 		case path=="/scim/v2/Groups"&&r.Method==http.MethodPost:
 			var in scimGroup;if !decode(w,r,&in){return}
