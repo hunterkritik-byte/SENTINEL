@@ -29,8 +29,9 @@ func authorizationHandler(s *Store) http.HandlerFunc {
   if !decode(w,r,&in){return}
   in.ID=clean(in.ID);in.ProjectID=clean(in.ProjectID);in.AssetID=clean(in.AssetID);in.ApprovedBy=clean(in.ApprovedBy)
   if in.ID==""||in.ProjectID==""||in.AssetID==""||in.ApprovedBy==""||!in.ExpiresAt.After(time.Now().UTC()){write(w,400,map[string]string{"error":"required fields missing or expires_at is not in the future"});return}
-  _,err:=s.db.Exec(r.Context(),"INSERT INTO authorizations(id,project_id,asset_id,approved_by,approved_at,expires_at) VALUES($1,$2,$3,$4,now(),$5)",in.ID,in.ProjectID,in.AssetID,in.ApprovedBy,in.ExpiresAt)
-  if isForeignKey(err){write(w,404,map[string]string{"error":"project or asset not found"});return};if isUnique(err){write(w,409,map[string]string{"error":"authorization id already exists"});return};if err!=nil{serverError(w,err);return}
+  tag,err:=s.db.Exec(r.Context(),"INSERT INTO authorizations(id,project_id,asset_id,approved_by,approved_at,expires_at) SELECT $1,$2,$3,$4,now(),$5 WHERE EXISTS (SELECT 1 FROM assets a WHERE a.id=$3 AND a.project_id=$2)",in.ID,in.ProjectID,in.AssetID,in.ApprovedBy,in.ExpiresAt)
+  if err!=nil{if isUnique(err){write(w,409,map[string]string{"error":"authorization id already exists"});return};serverError(w,err);return}
+  if tag.RowsAffected()==0{write(w,403,map[string]string{"error":"asset does not belong to the specified project"});return}
   write(w,201,map[string]string{"id":in.ID,"status":"active"})
  }
 }
@@ -42,7 +43,7 @@ func jobHandler(s *Store) http.HandlerFunc {
   if !decode(w,r,&in){return}
   in.ID=clean(in.ID);in.ProjectID=clean(in.ProjectID);in.AssetID=clean(in.AssetID);in.AuthorizationID=clean(in.AuthorizationID);in.RequestedBy=clean(in.RequestedBy)
   if in.ID==""||in.ProjectID==""||in.AssetID==""||in.AuthorizationID==""||in.RequestedBy==""||(in.Kind!="evidence_integrity"||clean(in.EvidenceID)==""){write(w,400,map[string]string{"error":"required fields missing or unsupported job kind"});return}
-  tag,err:=s.db.Exec(r.Context(),"INSERT INTO jobs(id,project_id,asset_id,authorization_id,kind,requested_by,payload) SELECT $1,$2,$3,$4,$5,$6,$7::jsonb WHERE EXISTS (SELECT 1 FROM authorizations a WHERE a.id=$4 AND a.project_id=$2 AND a.asset_id=$3 AND a.revoked_at IS NULL AND a.expires_at>now())",in.ID,in.ProjectID,in.AssetID,in.AuthorizationID,in.Kind,in.RequestedBy, mustJSON(map[string]string{"evidence_id":clean(in.EvidenceID)}))
+  tag,err:=s.db.Exec(r.Context(),"INSERT INTO jobs(id,project_id,asset_id,authorization_id,kind,requested_by,payload) SELECT $1,$2,$3,$4,$5,$6,$7::jsonb WHERE EXISTS (SELECT 1 FROM authorizations a WHERE a.id=$4 AND a.project_id=$2 AND a.asset_id=$3 AND a.revoked_at IS NULL AND a.expires_at>now()) AND EXISTS (SELECT 1 FROM evidence_objects e WHERE e.id=$8 AND e.project_id=$2)",in.ID,in.ProjectID,in.AssetID,in.AuthorizationID,in.Kind,in.RequestedBy, mustJSON(map[string]string{"evidence_id":clean(in.EvidenceID)}),clean(in.EvidenceID))
   if err!=nil{if isUnique(err){write(w,409,map[string]string{"error":"job id already exists"});return};serverError(w,err);return}
   if tag.RowsAffected()==0{write(w,403,map[string]string{"error":"no current authorization matches exact project and asset"});return}
   write(w,202,map[string]string{"id":in.ID,"status":"pending","note":"A human reviewer must approve this job before a worker can claim it."})
@@ -74,6 +75,7 @@ func evidenceUploadHandler(s *Store) http.HandlerFunc {
   obj,err:=st.Put(data);if err!=nil{write(w,400,map[string]string{"error":err.Error()});return}
   media:=clean(in.MediaType);if media==""{media="application/octet-stream"}
   var finding any;if clean(in.FindingID)!=""{finding=clean(in.FindingID)}
+  if finding!=nil { var exists bool; if err=s.db.QueryRow(r.Context(),"SELECT EXISTS(SELECT 1 FROM findings WHERE id=$1 AND project_id=$2)",finding,clean(in.ProjectID)).Scan(&exists);err!=nil{serverError(w,err);return};if !exists{write(w,404,map[string]string{"error":"finding not found in project"});return} }
   _,err=s.db.Exec(r.Context(),"INSERT INTO evidence_objects(id,project_id,finding_id,sha256,size_bytes,media_type,storage_key,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",clean(in.ID),clean(in.ProjectID),finding,obj.SHA256,obj.Size,media,obj.StorageKey,clean(in.CreatedBy))
   if isForeignKey(err){write(w,404,map[string]string{"error":"project or finding not found"});return};if isUnique(err){write(w,409,map[string]string{"error":"evidence id or object already exists"});return};if err!=nil{serverError(w,err);return}
   write(w,201,map[string]any{"id":clean(in.ID),"sha256":obj.SHA256,"size_bytes":obj.Size,"media_type":media})
