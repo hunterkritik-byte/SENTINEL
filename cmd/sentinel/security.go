@@ -83,7 +83,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			write(w, http.StatusForbidden, map[string]string{"error": "per-user key vault requires a verified OIDC identity"})
 			return
 		}
-		if usingOIDC && !authorizeOIDCProjectRequest(w,r,s,p) { return }
+		if usingOIDC { scopedRole,ok:=authorizeOIDCProjectRequest(w,r,s,p);if !ok{return};p.Role=scopedRole }
 		if !auth.Allows(p.Role, r.Method, r.URL.Path) {
 			write(w, http.StatusForbidden, map[string]string{"error": "role is not permitted to perform this operation"})
 			return
@@ -114,29 +114,28 @@ func sameOriginRequest(r *http.Request) bool {
 	return true
 }
 
-func authorizeOIDCProjectRequest(w http.ResponseWriter,r *http.Request,s *Store,p auth.Principal) bool {
+func authorizeOIDCProjectRequest(w http.ResponseWriter,r *http.Request,s *Store,p auth.Principal) (auth.Role,bool) {
 	path:=r.URL.Path
-	if path=="/api/v1/session" || path=="/api/v1/keys" || strings.HasPrefix(path,"/api/v1/keys/") { return true }
-	if path=="/api/v1/notifications" { return p.OrganizationID!="" }
+	if path=="/api/v1/session" || path=="/api/v1/keys" || strings.HasPrefix(path,"/api/v1/keys/") { return p.Role,true }
+	if path=="/api/v1/notifications" { return p.Role,p.OrganizationID!="" }
 	if path=="/api/v1/projects" {
-		if r.Method==http.MethodGet { return true }
-		if r.Method==http.MethodPost && p.Role==auth.Admin { return true }
-		write(w,http.StatusForbidden,map[string]string{"error":"only organization administrators can create projects"});return false
+		if r.Method==http.MethodGet { return p.Role,true }
+		if r.Method==http.MethodPost && p.Role==auth.Admin { return p.Role,true }
+		write(w,http.StatusForbidden,map[string]string{"error":"only organization administrators can create projects"});return "",false
 	}
 	if path=="/api/v1/metrics" || strings.HasPrefix(path,"/api/v1/audit/") || path=="/api/v1/agent/chat" {
-		write(w,http.StatusForbidden,map[string]string{"error":"endpoint is not available to organization-scoped sessions"});return false
+		write(w,http.StatusForbidden,map[string]string{"error":"endpoint is not available to organization-scoped sessions"});return "",false
 	}
 	projectID,err:=requestProjectID(r,s)
-	if err!=nil || projectID=="" { write(w,http.StatusForbidden,map[string]string{"error":"project_id is required and must resolve to a project in this organization"});return false }
-	var allowed bool
-	err=s.db.QueryRow(r.Context(),`SELECT EXISTS(
-		SELECT 1 FROM project_organizations po
+	if err!=nil || projectID=="" { write(w,http.StatusForbidden,map[string]string{"error":"project_id is required and must resolve to a project in this organization"});return "",false }
+	var orgRole,projectRole string
+	err=s.db.QueryRow(r.Context(),`SELECT m.role,COALESCE(pm.role,'') FROM project_organizations po
 		JOIN organization_members m ON m.organization_id=po.organization_id
-		WHERE po.project_id=$1 AND po.organization_id=$2 AND m.subject=$3 AND m.status='active'
-	)`,projectID,p.OrganizationID,p.Subject).Scan(&allowed)
-	if err!=nil { serverError(w,err);return false }
-	if !allowed { write(w,http.StatusForbidden,map[string]string{"error":"no active membership for this project in the selected organization"});return false }
-	return true
+		LEFT JOIN project_members pm ON pm.project_id=po.project_id AND pm.subject=m.subject AND pm.status='active'
+		WHERE po.project_id=$1 AND po.organization_id=$2 AND m.subject=$3 AND m.status='active'`,projectID,p.OrganizationID,p.Subject).Scan(&orgRole,&projectRole)
+	if err!=nil { write(w,http.StatusForbidden,map[string]string{"error":"no active organization membership for this project"});return "",false }
+	if orgRole=="org_admin" { return auth.Admin,true }
+	switch projectRole {case "project_admin":return auth.Admin,true;case "security_analyst":return auth.Analyst,true;case "viewer":return auth.Viewer,true;default:write(w,http.StatusForbidden,map[string]string{"error":"active per-user project membership is required"});return "",false}
 }
 
 func requestProjectID(r *http.Request,s *Store)(string,error) {
@@ -144,6 +143,8 @@ func requestProjectID(r *http.Request,s *Store)(string,error) {
 	path:=r.URL.Path
 	var resourceID,query string
 	switch {
+	case strings.HasPrefix(path,"/api/v1/projects/") && strings.Contains(path,"/members"):
+		resourceID=strings.TrimPrefix(path,"/api/v1/projects/");resourceID=strings.Split(resourceID,"/")[0];query="SELECT id FROM projects WHERE id=$1"
 	case strings.HasPrefix(path,"/api/v1/findings/") && strings.HasSuffix(path,"/artifacts"):
 		resourceID=strings.TrimSuffix(strings.TrimPrefix(path,"/api/v1/findings/"),"/artifacts");query="SELECT project_id FROM findings WHERE id=$1"
 	case strings.HasPrefix(path,"/api/v1/artifacts/"):
