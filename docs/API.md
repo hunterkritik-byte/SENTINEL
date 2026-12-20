@@ -60,3 +60,14 @@ OIDC sessions are intentionally restricted to `GET /api/v1/session` and their ow
 - POST /api/v1/notifications accepts organization_id, one of the supported event types (finding.created, finding.reviewed, validation.completed, remediation.updated, system.alert), and a JSON payload up to 8 KiB.
 - The caller must be an active org_admin or security_analyst member of that organization.
 - The API queues the event; it does not deliver synchronously. The sentinel-notifier worker dispatches only through enabled Slack or GitHub integrations and records retries. External Slack/GitHub delivery is at-least-once; consumers should deduplicate downstream events when possible.
+
+## Identity and mobile endpoints
+
+- `GET /auth/oidc/mobile/challenge`: issue one-time state/nonce for native OIDC.
+- `POST /auth/oidc/mobile/session`: exchange a verified native ID token for an opaque SENTINEL session token.
+- `GET /api/v1/session`: return authenticated subject, organization, role and MFA assurance state.
+- `GET /api/v1/projects/{project}/members`, `POST .../members`, `DELETE .../members/{subject}`: manage per-user project membership (administrator roles only).
+- `/scim/v2/Users` and `/scim/v2/Groups`: SCIM provisioning subset; uses a dedicated bearer token rather than API-role tokens.
+- `GET /api/v1/audit/head`: administrator-only current audit chain head for external signed anchoring.
+
+MFA is enforced from provider-signed `acr` or `amr` claims. SCIM must be configured with a dedicated high-entropy token. Project data access by OIDC sessions requires an active organization membership and project membership, unless the user is an organization administrator.
