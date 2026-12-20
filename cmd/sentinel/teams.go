@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/hunterkritik-byte/SENTINEL/internal/auth"
 )
 
 func organizationTeamsHandler(s *Store) http.HandlerFunc {
@@ -74,4 +73,3 @@ func teamProjectHandler(s *Store) http.HandlerFunc {
 	}
 }
 
-var _ = auth.Admin
