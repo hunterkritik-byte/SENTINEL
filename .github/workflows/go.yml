@@ -81,3 +81,9 @@ jobs:
           npm install --no-audit --no-fund
           npm run check
           npm run build
+
+      - name: Check native mobile client
+        working-directory: apps/mobile
+        run: |
+          npm install --no-audit --no-fund
+          npm run typecheck
