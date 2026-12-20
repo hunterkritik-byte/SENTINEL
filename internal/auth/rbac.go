@@ -1,0 +1,46 @@
+package auth
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"strings"
+)
+
+type Role string
+
+const (
+	Admin Role = "admin"
+	Analyst Role = "analyst"
+	Viewer Role = "viewer"
+)
+
+type Principal struct {
+	Subject string
+	Role Role
+}
+
+func HashToken(token string) string {
+	sum := sha256.Sum256([]byte(strings.TrimSpace(token)))
+	return hex.EncodeToString(sum[:])
+}
+
+func ParseRole(value string) (Role, error) {
+	role := Role(strings.ToLower(strings.TrimSpace(value)))
+	switch role {
+	case Admin, Analyst, Viewer:
+		return role, nil
+	default:
+		return "", errors.New("unsupported role")
+	}
+}
+
+func Allows(role Role, method, path string) bool {
+	if path == "/healthz" { return true }
+	if role == Admin { return true }
+	if method == "GET" || method == "HEAD" {
+		return role == Analyst || role == Viewer
+	}
+	if role != Analyst { return false }
+	return path == "/api/v1/projects" || path == "/api/v1/assets" || path == "/api/v1/findings" || path == "/api/v1/events"
+}
