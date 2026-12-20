@@ -2,7 +2,8 @@
   "expo": {
     "name": "SENTINEL",
     "slug": "sentinel-native",
-    "version": "0.1.0",
+    "scheme": "sentinel",
+    "version": "0.2.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "ios": { "supportsTablet": true },
