@@ -121,6 +121,18 @@ func sameOriginRequest(r *http.Request) bool {
 func authorizeOIDCProjectRequest(w http.ResponseWriter,r *http.Request,s *Store,p auth.Principal) (auth.Role,bool) {
 	path:=r.URL.Path
 	if path=="/api/v1/session" || path=="/api/v1/keys" || strings.HasPrefix(path,"/api/v1/keys/") { return p.Role,true }
+	if strings.HasPrefix(path,"/api/v1/organizations/") || strings.HasPrefix(path,"/api/v1/teams/") {
+		orgID:=p.OrganizationID
+		if strings.HasPrefix(path,"/api/v1/organizations/") { orgID=strings.Split(strings.TrimPrefix(path,"/api/v1/organizations/"),"/")[0] } else {
+			teamID:=strings.Split(strings.TrimPrefix(path,"/api/v1/teams/"),"/")[0]
+			if err:=s.db.QueryRow(r.Context(),"SELECT organization_id FROM organization_teams WHERE id=$1",teamID).Scan(&orgID);err!=nil{write(w,http.StatusNotFound,map[string]string{"error":"team not found"});return "",false}
+		}
+		if orgID!=p.OrganizationID { write(w,http.StatusForbidden,map[string]string{"error":"resource is outside the active organization"});return "",false }
+		var member bool
+		if err:=s.db.QueryRow(r.Context(),"SELECT EXISTS(SELECT 1 FROM organization_members WHERE organization_id=$1 AND subject=$2 AND role='org_admin' AND status='active')",orgID,p.Subject).Scan(&member);err!=nil{serverError(w,err);return "",false}
+		if !member { write(w,http.StatusForbidden,map[string]string{"error":"organization administrator membership required"});return "",false }
+		return auth.Admin,true
+	}
 	if path=="/api/v1/notifications" { return p.Role,p.OrganizationID!="" }
 	if path=="/api/v1/projects" {
 		if r.Method==http.MethodGet { return p.Role,true }
@@ -133,9 +145,10 @@ func authorizeOIDCProjectRequest(w http.ResponseWriter,r *http.Request,s *Store,
 	projectID,err:=requestProjectID(r,s)
 	if err!=nil || projectID=="" { write(w,http.StatusForbidden,map[string]string{"error":"project_id is required and must resolve to a project in this organization"});return "",false }
 	var orgRole,projectRole string
-	err=s.db.QueryRow(r.Context(),`SELECT m.role,COALESCE(pm.role,'') FROM project_organizations po
+	err=s.db.QueryRow(r.Context(),`SELECT m.role,COALESCE(pm.role,team_role.role,'') FROM project_organizations po
 		JOIN organization_members m ON m.organization_id=po.organization_id
 		LEFT JOIN project_user_memberships pm ON pm.project_id=po.project_id AND pm.subject=m.subject AND pm.status='active'
+		LEFT JOIN LATERAL (SELECT CASE WHEN bool_or(tm.role='team_admin') THEN 'project_admin' WHEN bool_or(tm.role='security_analyst') THEN 'security_analyst' WHEN bool_or(tm.role='viewer') THEN 'viewer' ELSE '' END AS role FROM team_projects tp JOIN team_members tm ON tm.team_id=tp.team_id WHERE tp.project_id=po.project_id AND tm.subject=m.subject AND tm.status='active') team_role ON true
 		WHERE po.project_id=$1 AND po.organization_id=$2 AND m.subject=$3 AND m.status='active'`,projectID,p.OrganizationID,p.Subject).Scan(&orgRole,&projectRole)
 	if err!=nil { write(w,http.StatusForbidden,map[string]string{"error":"no active organization membership for this project"});return "",false }
 	if orgRole=="org_admin" { return auth.Admin,true }
