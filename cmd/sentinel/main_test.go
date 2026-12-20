@@ -12,13 +12,13 @@ import (
 )
 
 func apiRequest(t *testing.T,h http.Handler,method,path,body string)*httptest.ResponseRecorder{
- t.Helper();req:=httptest.NewRequest(method,path,strings.NewReader(body));if token:=os.Getenv("SENTINEL_APPROVAL_TOKEN");token!=""{req.Header.Set("X-Sentinel-Approval",token)};rec:=httptest.NewRecorder();h.ServeHTTP(rec,req);return rec
+ t.Helper();req:=httptest.NewRequest(method,path,strings.NewReader(body));if token:=os.Getenv("SENTINEL_ADMIN_TOKEN");token!=""{req.Header.Set("Authorization","Bearer "+token)}\n if token:=os.Getenv("SENTINEL_APPROVAL_TOKEN");token!=""{req.Header.Set("X-Sentinel-Approval",token)};rec:=httptest.NewRecorder();h.ServeHTTP(rec,req);return rec
 }
 func TestAPIWithPostgres(t *testing.T){
  url:=os.Getenv("DATABASE_URL");if url==""{t.Skip("DATABASE_URL not set; GitHub Actions supplies disposable PostgreSQL")}
- ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second);defer cancel()
+ oldToken:=os.Getenv("SENTINEL_ADMIN_TOKEN"); _=os.Setenv("SENTINEL_ADMIN_TOKEN","sentinel-test-admin-token"); defer os.Setenv("SENTINEL_ADMIN_TOKEN",oldToken)\n ctx,cancel:=context.WithTimeout(context.Background(),15*time.Second);defer cancel()
  store,err:=newStore(ctx,url);if err!=nil{t.Fatal(err)};defer store.db.Close()
- if _,err=store.db.Exec(ctx,"TRUNCATE findings,assets,projects CASCADE");err!=nil{t.Fatal(err)}
+ if _,err=store.db.Exec(ctx,"TRUNCATE detection_findings,security_events,behavior_baselines,audit_events,api_tokens,jobs,evidence_objects,authorizations,findings,assets,projects CASCADE");err!=nil{t.Fatal(err)}
  h:=newHandler(store)
  rec:=apiRequest(t,h,http.MethodGet,"/healthz","");if rec.Code!=http.StatusOK{t.Fatalf("health=%d",rec.Code)}
  rec=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Research","owner":"team"}`);if rec.Code!=http.StatusCreated{t.Fatalf("project create=%d %s",rec.Code,rec.Body)}
