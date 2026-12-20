@@ -61,6 +61,11 @@ The current MVP foundation includes:
 - Provider-neutral Go AI interface supporting OpenAI, Anthropic Claude, Google, Groq, OpenRouter, and custom OpenAI-compatible endpoints.
 - Server-side provider key configuration, strict structured output validation, request size limits, daily token budgets, optional USD budgets, and concurrent-safe PostgreSQL reservations.
 - Report templates, persistent draft records, and a human-reviewed disclosure request state machine (no external sending).
+- Deterministic duplicate-correlation suggestions, static offline fixtures, independent validation reviews, explicit confidence/severity rationales, and bounded hashed reproduction artifacts.
+- Per-user AES-256-GCM encrypted AI provider-key storage with subject/provider binding; master key remains deployment-managed.
+- Slack incoming-webhook and GitHub repository-dispatch outbox worker with idempotent delivery records and bounded retries.
+- SHA-256 chained audit records with verification endpoint and guarded encrypted backup/restore scripts.
+- Expo/React Native iOS and Android starter with device secure storage for development credentials.
 - Enterprise schema foundations for organizations, membership roles, integrations, notification outbox, and remediation items.
 - Remediation APIs, aggregate metrics, and admin-only bounded JSON audit export.
 - Read-only TypeScript MCP server with a fixed API allowlist, origin restrictions, timeout, and response-size budget.
@@ -79,7 +84,7 @@ The current MVP foundation includes:
 
 ### Limitations
 
-The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform now includes a bounded multi-provider AI analysis gateway, structured-output validation, PostgreSQL token/cost accounting, report templates, disclosure review records, a Next.js dashboard starter, organization/membership schema foundations, remediation tracking, metrics, and bounded audit export. It still lacks production SSO/MFA, verified per-user identity lifecycle, enforced organization/project membership isolation, per-user encrypted provider-key vaults, external notification delivery, immutable audit trails, and managed backup automation. These are tracked as gated enterprise workstreams in [recursive-self-improvement.md](recursive-self-improvement.md).
+The API persists projects, assets, and findings in PostgreSQL. A separate worker now verifies approved evidence-integrity jobs. All API routes except health require database-backed bearer tokens with admin, analyst, or viewer roles. Protected approval and evidence operations also require a separate shared development approval token. Basic authenticated-request audit records are stored in PostgreSQL. The platform now includes a bounded multi-provider AI analysis gateway, structured-output validation, PostgreSQL token/cost accounting, report templates, disclosure review records, a Next.js dashboard starter, organization/membership schema foundations, remediation tracking, metrics, and bounded audit export. It still lacks production MFA/SCIM and complete tenant/project RBAC, managed KMS/HSM integration and vault rotation, provider configuration UI and production notification operations, externally anchored immutable audit retention, hosted managed backup scheduling/storage, and native mobile OIDC/release hardening. These are tracked as gated enterprise workstreams in [recursive-self-improvement.md](recursive-self-improvement.md).
 
 It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
