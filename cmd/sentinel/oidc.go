@@ -127,7 +127,7 @@ func oidcSessionPrincipal(ctx context.Context,s *Store,r *http.Request)(auth.Pri
 	err=s.db.QueryRow(ctx,`SELECT i.id, CASE m.role WHEN 'org_admin' THEN 'admin' WHEN 'security_analyst' THEN 'analyst' ELSE 'viewer' END, ss.organization_id, ss.mfa_verified
 		FROM oidc_sessions ss JOIN oidc_identities i ON i.id=ss.identity_id
 		JOIN organization_members m ON m.organization_id=ss.organization_id AND m.subject=i.id
-		WHERE ss.session_hash=$1 AND ss.expires_at>now() AND m.status='active'`,tokenDigest(c.Value)).Scan(&p.Subject,&p.Role,&p.OrganizationID,&p.MFAVerified)
+		WHERE ss.session_hash=$1 AND ss.expires_at>now() AND m.status='active' AND ($2=false OR ss.mfa_verified=true)`,tokenDigest(c.Value),oidcMFARequired()).Scan(&p.Subject,&p.Role,&p.OrganizationID,&p.MFAVerified)
 	if err!=nil{return auth.Principal{},false}
 	return p,true
 }
@@ -213,6 +213,6 @@ func oidcBearerPrincipal(ctx context.Context,s *Store,token string)(auth.Princip
 	err:=s.db.QueryRow(ctx,`SELECT i.id,CASE m.role WHEN 'org_admin' THEN 'admin' WHEN 'security_analyst' THEN 'analyst' ELSE 'viewer' END,ss.organization_id,ss.mfa_verified
 		FROM oidc_sessions ss JOIN oidc_identities i ON i.id=ss.identity_id
 		JOIN organization_members m ON m.organization_id=ss.organization_id AND m.subject=i.id
-		WHERE ss.session_hash=$1 AND ss.expires_at>now() AND m.status='active'`,tokenDigest(token)).Scan(&p.Subject,&p.Role,&p.OrganizationID,&p.MFAVerified)
+		WHERE ss.session_hash=$1 AND ss.expires_at>now() AND m.status='active' AND ($2=false OR ss.mfa_verified=true)`,tokenDigest(token),oidcMFARequired()).Scan(&p.Subject,&p.Role,&p.OrganizationID,&p.MFAVerified)
 	return p,err==nil
 }
