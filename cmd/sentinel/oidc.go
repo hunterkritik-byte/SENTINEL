@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -61,7 +60,6 @@ func oidcLoginHandler(s *Store) http.HandlerFunc {
 		if err != nil { serverError(w,err); return }
 		cfg := oauth2.Config{ClientID:settings.clientID, ClientSecret:settings.clientSecret, Endpoint:provider.Endpoint(), RedirectURL:settings.redirectURL, Scopes:[]string{oidc.ScopeOpenID,"profile","email"}}
 		http.Redirect(w,r,cfg.AuthCodeURL(state, oauth2.SetAuthURLParam("nonce",nonce), oauth2.S256ChallengeOption(verifier)),http.StatusFound)
-	}
 	}
 }
 
@@ -121,7 +119,3 @@ func oidcSessionPrincipal(ctx context.Context,s *Store,r *http.Request)(auth.Pri
 	return p,true
 }
 
-func recordOIDCSessionLogout(s *Store, r *http.Request) error {
-	c,err:=r.Cookie("sentinel_session");if err!=nil{return nil}
-	_,err=s.db.Exec(r.Context(),fmt.Sprintf("DELETE FROM oidc_sessions WHERE session_hash=$1"),tokenDigest(c.Value));return err
-}
