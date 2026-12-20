@@ -84,6 +84,7 @@ func newHandler(s *Store)http.Handler{
  })
  mux.HandleFunc("POST /api/v1/agent/chat", agentChatHandler())
  mux.HandleFunc("POST /api/v1/events", eventIngestHandler(s))
+ mux.HandleFunc("GET /api/v1/events", eventTimelineHandler(s))
  mux.HandleFunc("POST /api/v1/baselines", baselineHandler(s))
  mux.HandleFunc("GET /api/v1/detections", detectionListHandler(s))
 	mux.HandleFunc("POST /api/v1/agent/plan", agentPlanHandler(s))
