@@ -53,6 +53,7 @@ services:
       SENTINEL_AI_ENDPOINT: ${SENTINEL_AI_ENDPOINT:-}
       SENTINEL_AI_API_KEY: ${SENTINEL_AI_API_KEY:-}
       SENTINEL_AI_MODEL: ${SENTINEL_AI_MODEL:-}
+      SENTINEL_VAULT_MASTER_KEY: ${SENTINEL_VAULT_MASTER_KEY:-}
       SENTINEL_EVIDENCE_DIR: /var/lib/sentinel/evidence
     volumes:
       - sentinel-evidence:/var/lib/sentinel/evidence
@@ -67,6 +68,25 @@ services:
     mem_limit: 512m
     cpus: 1.0
     pids_limit: 128
+
+  sentinel-notifier:
+    build: .
+    entrypoint: ["/sentinel-notifier"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://sentinel:${POSTGRES_PASSWORD:-sentinel_local_password}@postgres:5432/sentinel?sslmode=disable
+      SENTINEL_SLACK_WEBHOOK: ${SENTINEL_SLACK_WEBHOOK:-}
+      SENTINEL_GITHUB_TOKEN: ${SENTINEL_GITHUB_TOKEN:-}
+    networks: [backend, egress]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 128m
+    cpus: 0.25
+    pids_limit: 64
 
   sentinel-web:
     build:
@@ -146,3 +166,5 @@ volumes:
 networks:
   backend:
     internal: true
+  egress:
+    driver: bridge
