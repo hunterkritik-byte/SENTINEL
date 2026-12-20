@@ -79,7 +79,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			write(w, http.StatusForbidden, map[string]string{"error": "same-origin request required for cookie-authenticated mutations"})
 			return
 		}
-		if usingBearer && (r.URL.Path == "/api/v1/keys" || strings.HasPrefix(r.URL.Path, "/api/v1/keys/")) {
+		if usingBearer && !usingOIDC && (r.URL.Path == "/api/v1/keys" || strings.HasPrefix(r.URL.Path, "/api/v1/keys/")) {
 			write(w, http.StatusForbidden, map[string]string{"error": "per-user key vault requires a verified OIDC identity"})
 			return
 		}
