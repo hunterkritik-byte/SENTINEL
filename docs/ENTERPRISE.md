@@ -39,12 +39,12 @@ The target architecture has one security authority: Go. PostgreSQL is the system
 
 The remaining enterprise workstreams are sequenced and gated in [recursive-self-improvement.md](../recursive-self-improvement.md):
 
-1. Verified OIDC/SSO identity and enforced organization/project isolation.
-2. Envelope-encrypted per-user AI provider credentials backed by a managed KMS.
-3. Real notification adapters backed by the existing outbox, with destination verification and idempotent delivery.
+1. Enforced organization/project isolation across every API route, MFA, and SCIM.
+2. Managed KMS/HSM-backed envelope encryption, key rotation, and revocation.
+3. Integration administration, destination verification, delivery observability, and stronger idempotency guarantees.
 4. Complete Next.js remediation and report workflows.
-5. Tamper-evident audit checkpoints plus encrypted, tested database/evidence backups.
-6. Isolated Go-managed specialist runtime, initially read-only and fixture-backed.
+5. Externally signed audit checkpoints, off-site retention, and managed backup scheduling/restore drills.
+6. Multi-step Go-managed specialist orchestration with a relational evidence graph, bounded fan-out, and fixture-backed evaluation.
 
 These are target requirements, not claims that production implementations already exist. Do not deploy the prototype as a multi-tenant service until identity and tenant-isolation tests pass.
 
