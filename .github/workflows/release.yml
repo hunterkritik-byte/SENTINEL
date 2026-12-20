@@ -40,7 +40,8 @@ jobs:
           GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "dist/package/sentinel${ext}" ./cmd/sentinel
           GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o "dist/package/sentinelctl${ext}" ./cmd/sentinelctl
           cp README.md dist/package/
-          cp -R scripts dist/package/
+          cp -R scripts cmd internal dist/package/
+          cp Dockerfile docker-compose.yml go.mod .env.example dist/package/
           if [ "${{ matrix.goos }}" = "windows" ]; then
             cd dist && zip -qr "sentinel-${{ matrix.suffix }}.zip" package
           else
