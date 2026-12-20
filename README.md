@@ -23,6 +23,10 @@ SENTINEL is an AI-assisted security research platform being developed for author
 - [Roadmap](#roadmap)
 - [Development](#development)
 - [Threat model](#threat-model)
+- [Technology stack](docs/STACK.md)
+- [Contributing](CONTRIBUTING.md)
+- [Tool governance](docs/TOOL_GOVERNANCE.md)
+- [MCP server](mcp/README.md)
 
 ## Vision
 
@@ -46,6 +50,12 @@ SENTINEL is intended for product security teams, application security engineers,
 
 The current MVP foundation includes:
 - Go HTTP API using the standard library and PostgreSQL via pgx.
+- PostgreSQL event ingestion, behavioral baselines, explainable correlation findings, and event timelines.
+- PL/pgSQL function for fail-closed exact project/asset authorization checks.
+- Responsive React + TypeScript dashboard served through an unprivileged Nginx container.
+- Read-only TypeScript MCP server with a fixed API allowlist, origin restrictions, timeout, and response-size budget.
+- Go tool policy evaluator with manifest/version, role, scope, authorization, capability, timeout, and output-budget checks.
+- Separate `CONTRIBUTING.md`, tool manifest, tool governance documentation, and safe local web inventory fixtures.
 - Health endpoint.
 - PostgreSQL-backed project creation and listing.
 - PostgreSQL-backed asset registration associated with a project and authorization reference.
@@ -151,7 +161,7 @@ cd SENTINEL
 docker compose up --build
 ~~~
 
-The API listens on `127.0.0.1:8080` and the responsive web dashboard is available at `http://127.0.0.1:3000`. Compose starts PostgreSQL, the API, the web UI, and the isolated evidence worker. The web UI proxies API requests through its same-origin Nginx service.
+The API listens on `127.0.0.1:8080` and the responsive web dashboard is available at `http://127.0.0.1:3000`. Compose starts PostgreSQL, the API, the web UI, and the isolated evidence worker. The web UI proxies API requests through its same-origin, unprivileged Nginx service.
 
 Before starting the stack, run `cp .env.example .env` and set `POSTGRES_PASSWORD`, `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, `SENTINEL_VIEWER_TOKEN`, and `SENTINEL_APPROVAL_TOKEN` to different strong random values. The API tokens must be distinct. Restart the stack after changing tokens. Restart the stack after changing tokens. API calls use `Authorization: Bearer YOUR_ROLE_TOKEN`; protected approval operations also require `X-Sentinel-Approval`.
 
@@ -176,8 +186,9 @@ docker compose down
 
 ~~~bash
 go build ./...
-go test ./...
-gofmt -w ./cmd
+go test -race ./...
+go vet ./...
+make fmt
 ~~~
 
 ## API reference
@@ -327,6 +338,7 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 - [x] Responsive React + TypeScript dashboard with a mobile-friendly layout.
 - [x] Read-only MCP server with fixed SENTINEL API tools.
 - [x] Tool execution guard and tool governance documentation.
+- [x] Separate contributor guide and safe local inventory fixtures.
 - [ ] Native iOS/Android application.
 - [ ] SSO and organization roles.
 - [ ] Notifications and integrations.
