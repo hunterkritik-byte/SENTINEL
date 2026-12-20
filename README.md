@@ -674,3 +674,8 @@ A provider-neutral OIDC Authorization Code + PKCE login flow is available on bra
 ### Security engineering
 
 SENTINEL CI includes OSV-backed dependency scanning, Go vulnerability reachability checks, Semgrep SAST/secrets rules, Checkov IaC scanning, and a GitHub Artifact Attestation workflow for the offline repository-analysis adapter. See [Security scanning and adapter provenance](docs/SECURITY_SCANNING.md) for coverage and limitations.
+
+
+## Defensive multi-agent investigation planner
+
+The `internal/orchestrator` package adds a deterministic, bounded planner for multi-stage investigations. It expands prerequisites across asset inventory, source review, dependency review, configuration review, human evidence validation, and reporting. Each intent is explicitly read-only; evidence validation and reporting require human approval. Plans include stop conditions for emergency stop, revoked/expired authorization, excluded scope, rejected evidence, and intent limits. This is a planning foundation, not an autonomous penetration-testing engine: it does not spawn shells, run exploit tools, perform credential attacks, or probe external targets.
