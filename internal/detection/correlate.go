@@ -41,7 +41,7 @@ type Finding struct {
 
 func Correlate(events []Event, baselines map[string]Baseline) []Finding {
 	ordered := append([]Event(nil), events...)
-	sort.Slice(ordered, func(i,j int) bool { return ordered[i].At.Before(ordered[j].At) })
+	sort.Slice(ordered, func(i,j int) bool { if ordered[i].At.Equal(ordered[j].At) { return ordered[i].ID < ordered[j].ID }; return ordered[i].At.Before(ordered[j].At) })
 	var out []Finding
 	// A baseline is usable only after a meaningful sample exists. Without one,
 	// the engine uses a conservative fixed threshold and labels confidence low.
@@ -51,7 +51,11 @@ func Correlate(events []Event, baselines map[string]Baseline) []Finding {
 		key := e.ProjectID+"|"+e.AssetID+"|"+e.Actor+"|"+e.Type
 		groups[key] = append(groups[key],e)
 	}
-	for key, group := range groups {
+	keys := make([]string, 0, len(groups))
+\tfor key := range groups { keys = append(keys, key) }
+\tsort.Strings(keys)
+\tfor _, key := range keys {
+\t\tgroup := groups[key]
 		if len(group) < 10 { continue }
 		window := time.Minute
 		base, has := baselines[group[0].ProjectID+"|"+group[0].AssetID+"|"+group[0].Type]
