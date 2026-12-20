@@ -51,7 +51,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if r.URL.Path == "/auth/oidc/login" || r.URL.Path == "/auth/oidc/callback" || r.URL.Path == "/auth/logout" || strings.HasPrefix(r.URL.Path, "/scim/v2/") {
+		if r.URL.Path == "/auth/oidc/login" || r.URL.Path == "/auth/oidc/callback" || r.URL.Path == "/auth/oidc/mobile/challenge" || r.URL.Path == "/auth/oidc/mobile/session" || r.URL.Path == "/auth/logout" || strings.HasPrefix(r.URL.Path, "/scim/v2/") {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -65,7 +65,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			token := strings.TrimSpace(strings.TrimPrefix(raw, "Bearer "))
 			if token != "" {
 				err := s.db.QueryRow(r.Context(), "SELECT subject,role FROM api_tokens WHERE token_hash=$1 AND enabled=true", auth.HashToken(token)).Scan(&p.Subject, &p.Role)
-				if err == nil { authenticated = true }
+				if err == nil { authenticated = true } else { p,authenticated=oidcBearerPrincipal(r.Context(),s,token);usingOIDC=authenticated }
 			}
 		} else {
 			p, authenticated = oidcSessionPrincipal(r.Context(), s, r)
