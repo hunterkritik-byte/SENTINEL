@@ -98,7 +98,7 @@ scripts/backup-encrypted.sh creates age-encrypted PostgreSQL and evidence archiv
 
 ### Native mobile starter
 
-apps/mobile contains an Expo/React Native iOS/Android starter with a project overview and device secure storage for a development bearer token. Native OIDC public-client flow, MFA, push notifications, app attestation, signing, and store release are not complete. Do not use production credentials in the starter.
+The standalone `mobile/` workspace contains an Expo/React Native iOS/Android starter with a project overview and device secure storage for a development bearer token. Native OIDC public-client flow, MFA, push notifications, app attestation, signing, and store release are not complete. Do not use production credentials in the starter.
 
 ## Still not production-complete
 
