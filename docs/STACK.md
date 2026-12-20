@@ -28,3 +28,8 @@ Python utilities should operate on local files, synthetic fixtures, or approved 
 ## Cross-language contracts
 
 Use versioned JSON API schemas. Validate all inputs at the boundary. Keep policy semantics in one documented source of truth and add cross-language contract tests when a second runtime consumes the same policy.
+
+
+## Architecture ownership rule
+
+Go is the sole enforcement point for authentication decisions, authorization, scope, agent orchestration, and tool invocation. PostgreSQL owns durable state and schema migrations. Next.js/TypeScript renders operator workflows and calls the Go API; it must not duplicate RBAC. Python is restricted to offline analysis, evaluation, fixture generation, and data conversion. Any new component must follow this boundary or document an approved architecture change.
