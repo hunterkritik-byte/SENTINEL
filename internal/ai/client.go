@@ -31,6 +31,7 @@ type Result struct {
 }
 type Client interface { Generate(context.Context, Request) (Result, error) }
 type Config struct {
+	ProviderName string
 	Provider string
 	Endpoint string
 	APIKey string
@@ -54,12 +55,14 @@ func NewFromEnv(provider string) (*HTTPClient,error) {
  default: return nil,errors.New("unsupported AI provider")
  }
  mode:=provider;if provider!="anthropic"{mode="openai-compatible"}
- return New(Config{Provider:mode,Endpoint:endpoint,APIKey:key,Model:model,MaxInputChars:envNumber("SENTINEL_AI_MAX_INPUT_CHARS",12000),MaxOutputTokens:envNumber("SENTINEL_AI_MAX_OUTPUT_TOKENS",1200)})
+ return New(Config{ProviderName:provider,Provider:mode,Endpoint:endpoint,APIKey:key,Model:model,MaxInputChars:envNumber("SENTINEL_AI_MAX_INPUT_CHARS",12000),MaxOutputTokens:envNumber("SENTINEL_AI_MAX_OUTPUT_TOKENS",1200)})
 }
 func envNumber(name string,fallback int) int { n,err:=strconv.Atoi(os.Getenv(name));if err!=nil||n<=0{return fallback};return n }
 
 func New(cfg Config) (*HTTPClient, error) {
 	cfg.Provider = strings.ToLower(strings.TrimSpace(cfg.Provider))
+	cfg.ProviderName = strings.ToLower(strings.TrimSpace(cfg.ProviderName))
+	if cfg.ProviderName == "" { cfg.ProviderName = cfg.Provider }
 	cfg.Endpoint = strings.TrimSpace(cfg.Endpoint)
 	cfg.APIKey = strings.TrimSpace(cfg.APIKey)
 	cfg.Model = strings.TrimSpace(cfg.Model)
@@ -96,7 +99,7 @@ func (c *HTTPClient) Generate(ctx context.Context, in Request) (Result,error) {
 	resp,err:=c.client.Do(req);if err!=nil{return Result{},fmt.Errorf("AI provider request failed: %w",err)};defer resp.Body.Close()
 	data,err:=io.ReadAll(io.LimitReader(resp.Body,1<<20));if err!=nil{return Result{},err}
 	if resp.StatusCode<200||resp.StatusCode>=300{return Result{},fmt.Errorf("AI provider returned HTTP %d",resp.StatusCode)}
-	var out Result;out.Provider=c.cfg.Provider;out.Model=c.cfg.Model
+	var out Result;out.Provider=c.cfg.ProviderName;out.Model=c.cfg.Model
 	if c.cfg.Provider=="anthropic" {
 		var v struct{Content []struct{Type string `json:"type"`;Text string `json:"text"`} `json:"content"`;Usage struct{Input int `json:"input_tokens"`;Output int `json:"output_tokens"`} `json:"usage"`}
 		if err=json.Unmarshal(data,&v);err!=nil{return Result{},err};for _,p:=range v.Content{if p.Type=="text"{out.Text+=p.Text}};out.InputTokens=v.Usage.Input;out.OutputTokens=v.Usage.Output
