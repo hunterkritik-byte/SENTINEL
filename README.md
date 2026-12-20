@@ -338,7 +338,7 @@ SENTINEL generates drafts. A human reviews and approves every external disclosur
 - [x] Structured output validation and evidence-reference schema.
 - [x] Per-subject daily token budgets and optional estimated USD budgets.
 - [x] Security assessment and incident investigation report templates.
-- [x] Human-reviewed disclosure request workflow; external sending remains disabled..
+- [x] Human-reviewed disclosure request workflow; external sending remains disabled.
 
 ### Milestone 6 — Enterprise experience
 - [x] Next.js App Router dashboard starter with responsive investigation and AI review pages.
