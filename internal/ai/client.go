@@ -12,6 +12,7 @@ import (
 	"net/http"
  "os"
  "strconv"
+ "net/url"
 	"strings"
 	"time"
 )
@@ -64,6 +65,10 @@ func New(cfg Config) (*HTTPClient, error) {
 	cfg.Model = strings.TrimSpace(cfg.Model)
 	if cfg.Provider != "openai-compatible" && cfg.Provider != "anthropic" { return nil, errors.New("AI provider must be openai-compatible or anthropic") }
 	if cfg.Endpoint == "" || cfg.Model == "" || cfg.APIKey == "" { return nil, errors.New("AI endpoint, model, and API key must be configured") }
+ parsed,parseErr:=url.Parse(cfg.Endpoint);if parseErr!=nil||parsed.Host==""||(parsed.Scheme!="https"&&parsed.Scheme!="http"){return nil,errors.New("AI endpoint must be an absolute HTTP(S) URL")}
+ local:=parsed.Hostname()=="localhost"||parsed.Hostname()=="127.0.0.1"||parsed.Hostname()=="::1"
+ if parsed.Scheme!="https"&&!local{return nil,errors.New("remote AI provider endpoints must use HTTPS")}
+ if parsed.User!=nil||parsed.RawQuery!=""||parsed.Fragment!=""{return nil,errors.New("AI endpoint must not contain credentials, query parameters, or fragments")}
 	if cfg.MaxInputChars <= 0 { cfg.MaxInputChars = 12000 }
 	if cfg.MaxOutputTokens <= 0 { cfg.MaxOutputTokens = 1200 }
 	if cfg.Timeout <= 0 || cfg.Timeout > 45*time.Second { cfg.Timeout = 30*time.Second }
