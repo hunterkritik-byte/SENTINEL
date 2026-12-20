@@ -31,7 +31,7 @@ func seedRoleTokens(ctx context.Context, s *Store) error {
 		}
 		seen[hash] = true
 		subject := item.role + "-environment-token"
-		_, err := s.db.Exec(ctx, `INSERT INTO api_tokens(token_hash,subject,role,enabled) VALUES($1,$2,$3,true)
+		_, err = s.db.Exec(ctx, `INSERT INTO api_tokens(token_hash,subject,role,enabled) VALUES($1,$2,$3,true)
 			ON CONFLICT(token_hash) DO UPDATE SET subject=EXCLUDED.subject,role=EXCLUDED.role,enabled=true`, hash, subject, item.role)
 		if err != nil {
 			return err
