@@ -184,6 +184,7 @@ The API is backed by persistent PostgreSQL storage and requires a bearer API tok
 | POST | /api/v1/agent/chat | Server-side policy guidance (no model call) |
 | POST | /api/v1/agent/plan | Authorization-scoped, non-executing multi-agent plan |
 | POST | /api/v1/findings | Create a finding |
+| GET | /api/v1/events?project_id=ID | Read the event timeline |
 | POST | /api/v1/events | Ingest an authorized, redacted telemetry event |
 | GET | /api/v1/detections?project_id=ID | List explainable detection findings |
 | POST | /api/v1/baselines | Configure a reviewed behavioral baseline (admin) |
