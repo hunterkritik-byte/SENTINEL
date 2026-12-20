@@ -1,0 +1,52 @@
+version: 1
+default_policy: deny
+deployment_mode: read_only
+
+tools:
+  - id: sentinel_list_projects
+    version: 0.1.0
+    capability: read_only
+    role: viewer
+    target: sentinel_api
+    method: GET
+    path: /api/v1/projects
+    network: configured_sentinel_api_only
+    timeout_seconds: 5
+    max_output_bytes: 512000
+    human_approval: false
+
+  - id: sentinel_list_findings
+    version: 0.1.0
+    capability: read_only
+    role: viewer
+    target: sentinel_api
+    method: GET
+    path: /api/v1/findings
+    network: configured_sentinel_api_only
+    timeout_seconds: 5
+    max_output_bytes: 512000
+    human_approval: false
+
+  - id: sentinel_list_detections
+    version: 0.1.0
+    capability: read_only
+    role: viewer
+    target: sentinel_api
+    method: GET
+    path: /api/v1/detections
+    network: configured_sentinel_api_only
+    timeout_seconds: 5
+    max_output_bytes: 512000
+    human_approval: false
+
+  - id: sentinel_event_timeline
+    version: 0.1.0
+    capability: read_only
+    role: viewer
+    target: sentinel_api
+    method: GET
+    path: /api/v1/events
+    network: configured_sentinel_api_only
+    timeout_seconds: 5
+    max_output_bytes: 512000
+    human_approval: false
