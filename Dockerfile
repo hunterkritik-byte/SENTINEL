@@ -11,6 +11,8 @@ FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/sentinel /sentinel
 COPY --from=build /out/sentinel-worker /sentinel-worker
 COPY --from=build /out/sentinelctl /sentinelctl
+USER root
+RUN mkdir -p /var/lib/sentinel/evidence && chown -R 65532:65532 /var/lib/sentinel
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/sentinel"]
