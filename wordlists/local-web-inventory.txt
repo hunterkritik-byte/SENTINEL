@@ -1,0 +1,18 @@
+# SENTINEL local fixture inventory names
+# Intended only for synthetic local test applications and parser tests.
+# Not a credential list, exploit payload list, or live-target enumeration list.
+robots.txt
+sitemap.xml
+security.txt
+health
+healthz
+status
+version
+api
+api/docs
+api/openapi.json
+docs
+assets
+static
+favicon.ico
+manifest.webmanifest
