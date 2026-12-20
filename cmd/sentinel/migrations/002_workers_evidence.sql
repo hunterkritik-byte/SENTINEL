@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS jobs (
  asset_id TEXT NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
  authorization_id TEXT NOT NULL REFERENCES authorizations(id) ON DELETE RESTRICT,
  kind TEXT NOT NULL CHECK (kind IN ('evidence_integrity','metadata_review')),
+ payload JSONB NOT NULL DEFAULT '{}'::jsonb,
  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','running','completed','rejected','failed','expired')),
  requested_by TEXT NOT NULL,
  approved_by TEXT,
