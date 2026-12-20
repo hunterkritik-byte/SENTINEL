@@ -63,3 +63,48 @@ VALUES ('org-id', 'oidc-identity-id', 'viewer', 'active');
 ```
 
 Use only `org_admin`, `security_analyst`, or `viewer` membership roles. Membership changes are authoritative in PostgreSQL and are re-read by Go on each authenticated request. Do not grant membership based on an unverified email address.
+
+## Additional platform work in progress
+
+### Research quality workflow
+
+The branch adds deterministic duplicate-correlation suggestions (human confirmation required), static safe fixture storage, independent validation review records, analyst-authored confidence/severity rationales, and bounded reproduction artifact storage with SHA-256. Fixtures are data-only and are not executed. Binary and executable reproduction artifacts are rejected. No finding is silently merged, promoted, or assigned a severity by a model.
+
+### Per-user provider keys
+
+A user/provider key is encrypted using AES-256-GCM with subject+provider associated data. The API exposes only provider and last-four metadata. Configure SENTINEL_VAULT_MASTER_KEY with a base64-encoded 32-byte secret from a deployment secret manager. This is an encrypted vault foundation, but not managed KMS/HSM integration. Rotation/re-encryption, access revocation across all providers, and tenant-scoped key authorization remain required. Never commit the master key.
+
+### Slack and GitHub notifications
+
+The sentinel-notifier process consumes the PostgreSQL outbox and records idempotent delivery attempts. Supported adapters are Slack incoming webhooks and GitHub repository dispatch. Integration metadata is provisioned in integration_configs; secret_reference must name an environment variable, not contain a secret. Slack webhook URLs are validated against hooks.slack.com; GitHub repository owner/name are validated before dispatch. Configure SENTINEL_SLACK_WEBHOOK and SENTINEL_GITHUB_TOKEN as deployment secrets. The notifier has outbound network access; the API and database remain on the internal backend network. Provider credentials and organization destinations must be configured by an administrator. Delivery is not enabled until a matching enabled integration row exists.
+
+Example integration metadata (run only through a controlled database administrator session):
+
+```sql
+INSERT INTO integration_configs(id, organization_id, provider, display_name, enabled, secret_reference, settings)
+VALUES
+('slack-primary', 'org-id', 'slack_webhook', 'Security notifications', true, 'SENTINEL_SLACK_WEBHOOK', '{}'::jsonb),
+('github-primary', 'org-id', 'github', 'GitHub repository dispatch', true, 'SENTINEL_GITHUB_TOKEN',
+ '{"owner":"example-org","repo":"security-ops","event_type":"sentinel-alert"}'::jsonb);
+```
+
+The outbox must be populated by trusted Go workflows. The worker does not accept arbitrary callback URLs, shell commands, or user-supplied network destinations.
+
+### Audit chain and backup utilities
+
+Authenticated API requests append SHA-256 chained records. GET /api/v1/audit/verify validates the chain. Database triggers reject ordinary updates/deletes, but a database superuser can still alter the table or triggers; use external signed checkpoints and off-host immutable retention for production.
+
+scripts/backup-encrypted.sh creates age-encrypted PostgreSQL and evidence archives plus an encrypted checksum manifest. scripts/verify-backup.sh verifies checksums and archive structure. scripts/restore-backup.sh restores only after an explicit confirmation string and requires a pre-created empty evidence directory. These utilities are building blocks, not a hosted managed-backup service: scheduling, remote object storage, retention, KMS-backed encryption, monitoring, and regular restore drills must be configured by the deployment operator.
+
+### Native mobile starter
+
+apps/mobile contains an Expo/React Native iOS/Android starter with a project overview and device secure storage for a development bearer token. Native OIDC public-client flow, MFA, push notifications, app attestation, signing, and store release are not complete. Do not use production credentials in the starter.
+
+## Still not production-complete
+
+- OIDC session tenant scoping and per-project RBAC across every API handler.
+- MFA enforcement and SCIM user/group provisioning.
+- Managed KMS/HSM-backed provider-key encryption and key rotation.
+- Provider administration UI, destination verification UI, and end-to-end delivery tests.
+- Externally anchored audit checkpoints and managed off-site backup scheduling.
+- Native mobile OIDC and release hardening.
