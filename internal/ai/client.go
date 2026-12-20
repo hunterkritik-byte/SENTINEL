@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+ "os"
+ "strconv"
 	"strings"
 	"time"
 )
@@ -37,6 +39,23 @@ type Config struct {
 	Timeout time.Duration
 }
 type HTTPClient struct { cfg Config; client *http.Client }
+
+func NewFromEnv(provider string) (*HTTPClient,error) {
+ provider=strings.ToLower(strings.TrimSpace(provider))
+ var endpoint,key,model string
+ switch provider {
+ case "openai": endpoint=os.Getenv("SENTINEL_OPENAI_BASE_URL");if endpoint==""{endpoint="https://api.openai.com/v1"};key=os.Getenv("SENTINEL_OPENAI_API_KEY");model=os.Getenv("SENTINEL_OPENAI_MODEL")
+ case "anthropic": endpoint=os.Getenv("SENTINEL_ANTHROPIC_ENDPOINT");if endpoint==""{endpoint="https://api.anthropic.com/v1/messages"};key=os.Getenv("SENTINEL_ANTHROPIC_API_KEY");model=os.Getenv("SENTINEL_ANTHROPIC_MODEL")
+ case "openai-compatible": endpoint=os.Getenv("SENTINEL_AI_ENDPOINT");key=os.Getenv("SENTINEL_AI_API_KEY");model=os.Getenv("SENTINEL_AI_MODEL")
+ case "google": endpoint=os.Getenv("SENTINEL_GOOGLE_BASE_URL");if endpoint==""{endpoint="https://generativelanguage.googleapis.com/v1beta/openai"};key=os.Getenv("SENTINEL_GOOGLE_API_KEY");model=os.Getenv("SENTINEL_GOOGLE_MODEL")
+ case "groq": endpoint=os.Getenv("SENTINEL_GROQ_BASE_URL");if endpoint==""{endpoint="https://api.groq.com/openai/v1"};key=os.Getenv("SENTINEL_GROQ_API_KEY");model=os.Getenv("SENTINEL_GROQ_MODEL")
+ case "openrouter": endpoint=os.Getenv("SENTINEL_OPENROUTER_BASE_URL");if endpoint==""{endpoint="https://openrouter.ai/api/v1"};key=os.Getenv("SENTINEL_OPENROUTER_API_KEY");model=os.Getenv("SENTINEL_OPENROUTER_MODEL")
+ default: return nil,errors.New("unsupported AI provider")
+ }
+ mode:=provider;if provider!="anthropic"{mode="openai-compatible"}
+ return New(Config{Provider:mode,Endpoint:endpoint,APIKey:key,Model:model,MaxInputChars:envNumber("SENTINEL_AI_MAX_INPUT_CHARS",12000),MaxOutputTokens:envNumber("SENTINEL_AI_MAX_OUTPUT_TOKENS",1200)})
+}
+func envNumber(name string,fallback int) int { n,err:=strconv.Atoi(os.Getenv(name));if err!=nil||n<=0{return fallback};return n }
 
 func New(cfg Config) (*HTTPClient, error) {
 	cfg.Provider = strings.ToLower(strings.TrimSpace(cfg.Provider))
