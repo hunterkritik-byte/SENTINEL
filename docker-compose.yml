@@ -24,7 +24,10 @@ services:
     environment:
       SENTINEL_ADDR: ":8080"
       DATABASE_URL: postgres://sentinel:${POSTGRES_PASSWORD:-sentinel_local_password}@postgres:5432/sentinel?sslmode=disable
-      SENTINEL_APPROVAL_TOKEN: ${SENTINEL_APPROVAL_TOKEN:-}\n      SENTINEL_ADMIN_TOKEN: ${SENTINEL_ADMIN_TOKEN:-}\n      SENTINEL_ANALYST_TOKEN: ${SENTINEL_ANALYST_TOKEN:-}\n      SENTINEL_VIEWER_TOKEN: ${SENTINEL_VIEWER_TOKEN:-}
+      SENTINEL_APPROVAL_TOKEN: ${SENTINEL_APPROVAL_TOKEN:-}
+      SENTINEL_ADMIN_TOKEN: ${SENTINEL_ADMIN_TOKEN:-}
+      SENTINEL_ANALYST_TOKEN: ${SENTINEL_ANALYST_TOKEN:-}
+      SENTINEL_VIEWER_TOKEN: ${SENTINEL_VIEWER_TOKEN:-}
       SENTINEL_EVIDENCE_DIR: /var/lib/sentinel/evidence
     volumes:
       - sentinel-evidence:/var/lib/sentinel/evidence
