@@ -5,7 +5,7 @@
 
 SENTINEL is an AI-assisted security research platform being developed for authorized enterprise security assessments. It aims to connect asset intelligence, code and configuration analysis, evidence management, safe validation, remediation guidance, and responsible disclosure in one auditable workflow.
 
-> **Status: Early development / MVP foundation.** This repository is not a production-ready scanner or penetration-testing framework. The current API is an in-memory prototype. Planned capabilities below are not claims of implemented functionality.
+> **Status: Early development / local MVP.** PostgreSQL-backed project, asset and finding APIs, an embedded web dashboard, a policy-only agent chat endpoint, a small CLI, and Windows development scripts are present. This is not a production-ready scanner or penetration-testing framework.
 
 ## Contents
 - [Vision](#vision)
@@ -58,7 +58,7 @@ The current MVP foundation includes:
 
 ### Limitations
 
-The API now persists projects, assets, and findings in PostgreSQL. It still does not provide authentication, user-level authorization, tenant isolation, a frontend, background workers, real scanner execution, AI integration, report delivery, or production-grade audit logging.
+The API persists projects, assets, and findings in PostgreSQL. The dashboard and policy-only chat are intentionally minimal. It still does not provide authentication, user-level authorization, tenant isolation, background workers, real scanner execution, an LLM provider integration, report delivery, or production-grade audit logging.
 
 It is suitable only for local development and controlled demonstration. Do not expose it to the public internet or use it for real enterprise assessments until authentication, authorization, tenant isolation, and operational safeguards exist.
 
@@ -168,7 +168,7 @@ gofmt -w ./cmd
 
 ## API reference
 
-The current prototype exposes a small JSON API. It is unauthenticated and in-memory; use it only on a trusted local development machine.
+The current prototype exposes a small JSON API backed by PostgreSQL. It is unauthenticated; use it only on a trusted local development machine.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
@@ -177,7 +177,7 @@ The current prototype exposes a small JSON API. It is unauthenticated and in-mem
 | POST | /api/v1/projects | Create a project |
 | GET | /api/v1/assets | List assets |
 | POST | /api/v1/assets | Register an asset |
-| GET | /api/v1/findings | List findings |
+| GET | /api/v1/findings | List findings |\n| POST | /api/v1/agent/chat | Server-side policy guidance (no model call) |
 | POST | /api/v1/findings | Create a finding |
 
 Create a project:
@@ -403,3 +403,28 @@ This project is in early development. A repository license should be selected an
 ---
 
 **SENTINEL — a more evidence-driven, accountable approach to security research.**
+
+
+## Windows and CLI
+
+From a source checkout on Windows, install Docker Desktop and run:
+
+```bat
+scripts\run-windows.bat
+```
+
+Stop services with `scripts\stop-windows.bat`. Update a clean checkout with `scripts\update-windows.bat`. The update script uses `git pull --ff-only`; commit or stash local changes before updating.
+
+Build the CLI with:
+
+```powershell
+go build -o sentinelctl.exe ./cmd/sentinelctl
+.\sentinelctl.exe config -api http://127.0.0.1:8080
+.\sentinelctl.exe evidence-hash -file .\evidence-redacted.txt
+```
+
+The evidence command calculates a SHA-256 digest locally. It does not upload evidence. Do not hash or retain secrets, credentials, customer data, or unrelated personal information.
+
+## Release packages
+
+Push a version tag such as `v0.1.0` to trigger `.github/workflows/release.yml`. The workflow builds Windows amd64, Linux amd64, and macOS arm64 application and CLI binaries, packages the runtime files, and publishes release assets. Releases are build artifacts, not a claim of production security readiness.
