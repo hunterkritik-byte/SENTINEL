@@ -19,7 +19,7 @@ func TestAuthorizationApprovalEvidenceWorkerFlow(t *testing.T) {
  suffix:=fmt.Sprint(time.Now().UnixNano())
  project:="flow-project-"+suffix;asset:="flow-asset-"+suffix;auth:="flow-auth-"+suffix;evidenceID:="flow-evidence-"+suffix;jobID:="flow-job-"+suffix
  _,err=store.db.Exec(ctx,"INSERT INTO projects(id,name,owner) VALUES($1,$2,$3)",project,"flow test","test");if err!=nil{t.Fatal(err)}
- _,err=store.db.Exec(ctx,"INSERT INTO assets(id,project_id,kind,value,"authorization") VALUES($1,$2,'application','local-fixture','test-scope')",asset,project);if err!=nil{t.Fatal(err)}
+ _,err=store.db.Exec(ctx,"INSERT INTO assets(id,project_id,kind,value,\"authorization\") VALUES($1,$2,'application','local-fixture','test-scope')",asset,project);if err!=nil{t.Fatal(err)}
  t.Setenv("SENTINEL_APPROVAL_TOKEN","test-approval-secret")
  t.Setenv("SENTINEL_EVIDENCE_DIR",t.TempDir())
  h:=newHandler(store)
