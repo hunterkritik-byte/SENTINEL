@@ -84,6 +84,10 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			return
 		}
 		if usingOIDC { scopedRole,ok:=authorizeOIDCProjectRequest(w,r,s,p);if !ok{return};p.Role=scopedRole }
+		if r.Method!=http.MethodGet && r.Method!=http.MethodHead && !strings.HasSuffix(r.URL.Path,"/emergency-stop") {
+			projectID,scopeErr:=requestProjectID(r,s)
+			if scopeErr==nil && projectID!="" { stopped,stopErr:=emergencyStopped(r.Context(),s,projectID);if stopErr!=nil{serverError(w,stopErr);return};if stopped{write(w,http.StatusLocked,map[string]string{"error":"project emergency stop is active; mutations are disabled until an administrator resumes the project"});return} }
+		}
 		if !auth.Allows(p.Role, r.Method, r.URL.Path) {
 			write(w, http.StatusForbidden, map[string]string{"error": "role is not permitted to perform this operation"})
 			return
@@ -143,7 +147,7 @@ func requestProjectID(r *http.Request,s *Store)(string,error) {
 	path:=r.URL.Path
 	var resourceID,query string
 	switch {
-	case strings.HasPrefix(path,"/api/v1/projects/") && strings.Contains(path,"/members"):
+	case strings.HasPrefix(path,"/api/v1/projects/") && (strings.Contains(path,"/members") || strings.Contains(path,"/asset-scope") || strings.Contains(path,"/emergency-stop")):
 		resourceID=strings.TrimPrefix(path,"/api/v1/projects/");resourceID=strings.Split(resourceID,"/")[0];query="SELECT id FROM projects WHERE id=$1"
 	case strings.HasPrefix(path,"/api/v1/findings/") && strings.HasSuffix(path,"/artifacts"):
 		resourceID=strings.TrimSuffix(strings.TrimPrefix(path,"/api/v1/findings/"),"/artifacts");query="SELECT project_id FROM findings WHERE id=$1"
