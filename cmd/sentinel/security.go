@@ -86,6 +86,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 		rec := &auditResponseWriter{ResponseWriter: w, status: http.StatusOK}
 		next.ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), principalKey{}, p)))
 		_, _ = s.db.Exec(r.Context(), "INSERT INTO audit_events(subject,action,resource_type,details) VALUES($1,$2,$3,$4::jsonb)", p.Subject, r.Method+" "+r.URL.Path, "api_request", fmt.Sprintf(`{"status":%d}`, rec.status))
+	_ = appendImmutableAudit(r.Context(), s, p, r.Method+" "+r.URL.Path, "api_request", r.URL.Path, fmt.Sprintf(`{"status":%d}`, rec.status))
 	})
 }
 
