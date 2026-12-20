@@ -61,14 +61,14 @@ func newHandler(s *Store)http.Handler{
   if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"project id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,p)
  })
  mux.HandleFunc("GET /api/v1/assets",func(w http.ResponseWriter,r *http.Request){
-  rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,kind,value,authorization,created_at FROM assets ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
+  rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,kind,value,\"authorization\",created_at FROM assets ORDER BY created_at,id");if err!=nil{serverError(w,err);return};defer rows.Close()
   out:=[]Asset{};for rows.Next(){var a Asset;if err=rows.Scan(&a.ID,&a.ProjectID,&a.Kind,&a.Value,&a.Authorization,&a.CreatedAt);err!=nil{serverError(w,err);return};out=append(out,a)};if err=rows.Err();err!=nil{serverError(w,err);return};write(w,http.StatusOK,out)
  })
  mux.HandleFunc("POST /api/v1/assets",func(w http.ResponseWriter,r *http.Request){
   var a Asset;if !decode(w,r,&a){return};a.ID=clean(a.ID);a.ProjectID=clean(a.ProjectID);a.Kind=strings.ToLower(strings.TrimSpace(a.Kind));a.Value=strings.TrimSpace(a.Value);a.Authorization=strings.TrimSpace(a.Authorization)
   if a.ID==""||a.ProjectID==""||a.Value==""||a.Authorization==""{write(w,http.StatusBadRequest,map[string]string{"error":"id, project_id, value and authorization reference are required"});return}
   if a.Kind!="repository"&&a.Kind!="domain"&&a.Kind!="cloud-account"&&a.Kind!="application"{write(w,http.StatusBadRequest,map[string]string{"error":"unsupported asset kind"});return}
-  err:=s.db.QueryRow(r.Context(),"INSERT INTO assets(id,project_id,kind,value,authorization) VALUES($1,$2,$3,$4,$5) RETURNING id,project_id,kind,value,authorization,created_at",a.ID,a.ProjectID,a.Kind,a.Value,a.Authorization).Scan(&a.ID,&a.ProjectID,&a.Kind,&a.Value,&a.Authorization,&a.CreatedAt)
+  err:=s.db.QueryRow(r.Context(),"INSERT INTO assets(id,project_id,kind,value,\"authorization\") VALUES($1,$2,$3,$4,$5) RETURNING id,project_id,kind,value,\"authorization\",created_at",a.ID,a.ProjectID,a.Kind,a.Value,a.Authorization).Scan(&a.ID,&a.ProjectID,&a.Kind,&a.Value,&a.Authorization,&a.CreatedAt)
   if isForeignKey(err){write(w,http.StatusNotFound,map[string]string{"error":"project not found"});return};if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"asset id already exists"});return};if err!=nil{serverError(w,err);return};write(w,http.StatusCreated,a)
  })
  mux.HandleFunc("GET /api/v1/findings",func(w http.ResponseWriter,r *http.Request){
