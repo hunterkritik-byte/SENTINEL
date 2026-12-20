@@ -20,7 +20,8 @@ func main() {
 	cfg.MaxConns=3
 	db,err:=pgxpool.NewWithConfig(ctx,cfg);if err!=nil{log.Fatal(err)};defer db.Close()
 	if err=db.Ping(ctx);err!=nil{log.Fatal(err)}
-	r:=worker.Runner{DB:db,PollInterval:2*time.Second}
+	root:=os.Getenv("SENTINEL_EVIDENCE_DIR");if root==""{root="./data/evidence"}
+	r:=worker.Runner{DB:db,EvidenceRoot:root}
 	log.Print("SENTINEL worker started; metadata-only mode")
 	ticker:=time.NewTicker(r.PollInterval);defer ticker.Stop()
 	for {
