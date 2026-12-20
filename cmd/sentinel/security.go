@@ -48,7 +48,7 @@ func rbacMiddleware(s *Store, next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if r.URL.Path == "/auth/oidc/login" || r.URL.Path == "/auth/oidc/callback" || r.URL.Path == "/auth/logout" {
+		if r.URL.Path == "/auth/oidc/login" || r.URL.Path == "/auth/oidc/callback" || r.URL.Path == "/auth/logout" || strings.HasPrefix(r.URL.Path, "/scim/v2/") {
 			next.ServeHTTP(w, r)
 			return
 		}
