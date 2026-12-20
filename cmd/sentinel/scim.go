@@ -16,7 +16,7 @@ type scimUser struct {
 	ID string `json:"id,omitempty"`
 	ExternalID string `json:"externalId"`
 	UserName string `json:"userName"`
-	Active bool `json:"active"`
+	Active *bool `json:"active"`
 	Meta map[string]any `json:"meta,omitempty"`
 }
 type scimGroup struct {
@@ -44,16 +44,17 @@ func scimHandler(s *Store) http.HandlerFunc {
 		case path=="/scim/v2/Users"&&r.Method==http.MethodPost:
 			var in scimUser;if !decode(w,r,&in){return}
 			in.ExternalID=strings.TrimSpace(in.ExternalID);in.UserName=strings.ToLower(strings.TrimSpace(in.UserName))
-			if in.ExternalID==""||in.UserName==""{write(w,400,map[string]string{"detail":"externalId (verified SENTINEL identity ID) and userName are required"});return}
-			var email string;var verified bool
-			err:=s.db.QueryRow(r.Context(),"SELECT email,email_verified FROM oidc_identities WHERE id=$1",in.ExternalID).Scan(&email,&verified)
-			if err==pgx.ErrNoRows||!verified||!strings.EqualFold(email,in.UserName){write(w,400,map[string]string{"detail":"externalId must identify an existing verified OIDC identity and userName must match its verified email"});return}
-			active:=true
-			if !in.Active { active=false }
-			_,err=s.db.Exec(r.Context(),"INSERT INTO scim_users(identity_id,user_name,active) VALUES($1,$2,$3) ON CONFLICT(identity_id) DO UPDATE SET user_name=EXCLUDED.user_name,active=EXCLUDED.active,updated_at=now()",in.ExternalID,email,active)
-			if err!=nil{serverError(w,err);return}
-			if !active{_,err=s.db.Exec(r.Context(),"UPDATE organization_members SET status='suspended' WHERE subject=$1",in.ExternalID);if err!=nil{serverError(w,err);return}}
-			write(w,201,scimUser{Schemas:[]string{"urn:ietf:params:scim:schemas:core:2.0:User"},ID:in.ExternalID,ExternalID:in.ExternalID,UserName:email,Active:active,Meta:map[string]any{"resourceType":"User","created":time.Now().UTC()}})
+			issuer:=strings.TrimSpace(os.Getenv("SENTINEL_OIDC_ISSUER"))
+			if issuer==""||in.ExternalID==""||in.UserName==""||!strings.Contains(in.UserName,"@"){write(w,400,map[string]string{"detail":"OIDC issuer must be configured and externalId (IdP subject) plus a valid userName email are required"});return}
+			identityID:=tokenDigest(issuer+"\\x00"+in.ExternalID)
+			active:=true;if in.Active!=nil{active=*in.Active}
+			tx,err:=s.db.Begin(r.Context());if err!=nil{serverError(w,err);return};defer tx.Rollback(r.Context())
+			_,err=tx.Exec(r.Context(),`INSERT INTO oidc_identities(id,issuer,subject,email,email_verified) VALUES($1,$2,$3,$4,true)
+				ON CONFLICT(issuer,subject) DO UPDATE SET email=EXCLUDED.email,email_verified=true,last_login_at=now()`,identityID,issuer,in.ExternalID,in.UserName)
+			if err==nil{_,err=tx.Exec(r.Context(),"INSERT INTO scim_users(identity_id,user_name,active) VALUES($1,$2,$3) ON CONFLICT(identity_id) DO UPDATE SET user_name=EXCLUDED.user_name,active=EXCLUDED.active,updated_at=now()",identityID,in.UserName,active)}
+			if err==nil&&!active{_,err=tx.Exec(r.Context(),"UPDATE organization_members SET status='suspended' WHERE subject=$1",identityID)}
+			if err!=nil{serverError(w,err);return};if err=tx.Commit(r.Context());err!=nil{serverError(w,err);return}
+			write(w,201,scimUser{Schemas:[]string{"urn:ietf:params:scim:schemas:core:2.0:User"},ID:identityID,ExternalID:in.ExternalID,UserName:in.UserName,Active:&active,Meta:map[string]any{"resourceType":"User","created":time.Now().UTC()}})
 		case strings.HasPrefix(path,"/scim/v2/Users/")&&r.Method==http.MethodPatch:
 			id:=strings.TrimPrefix(path,"/scim/v2/Users/");if id==""{write(w,400,map[string]string{"detail":"user ID required"});return}
 			var in struct{Active *bool `json:"active"`};if !decode(w,r,&in){return};if in.Active==nil{write(w,400,map[string]string{"detail":"active is required"});return}
