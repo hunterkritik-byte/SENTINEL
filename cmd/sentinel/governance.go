@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"net/http"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
 	"strings"
 	"time"
 
@@ -19,7 +22,7 @@ func projectEmergencyStopHandler(s *Store) http.HandlerFunc {
 		case http.MethodGet:
 			var stopped bool;var reason,changedBy string;var changedAt time.Time
 			err:=s.db.QueryRow(r.Context(),"SELECT stopped,reason,changed_by,changed_at FROM project_emergency_stops WHERE project_id=$1",projectID).Scan(&stopped,&reason,&changedBy,&changedAt)
-			if err!=nil { if isNoRows(err){write(w,http.StatusOK,map[string]any{"project_id":projectID,"stopped":false});return};serverError(w,err);return }
+			if err!=nil { if errors.Is(err,pgx.ErrNoRows){write(w,http.StatusOK,map[string]any{"project_id":projectID,"stopped":false});return};serverError(w,err);return }
 			write(w,http.StatusOK,map[string]any{"project_id":projectID,"stopped":stopped,"reason":reason,"changed_by":changedBy,"changed_at":changedAt})
 		case http.MethodPost:
 			var in struct { Stopped bool `json:"stopped"`; Reason string `json:"reason"` }
@@ -67,6 +70,6 @@ func emergencyStopped(ctx context.Context,s *Store,projectID string)(bool,error)
 	if projectID=="" { return false,nil }
 	var stopped bool
 	err:=s.db.QueryRow(ctx,"SELECT stopped FROM project_emergency_stops WHERE project_id=$1",projectID).Scan(&stopped)
-	if isNoRows(err){return false,nil}
+	if errors.Is(err,pgx.ErrNoRows){return false,nil}
 	return stopped,err
 }
