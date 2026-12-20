@@ -24,7 +24,7 @@ func repositoryAnalysisHandler(s *Store) http.HandlerFunc {
 		created:=0
 		for _,f:=range summary.Findings{
 			evidence,_:=json.Marshal(map[string]any{"source":"static-repository-analysis","asset_id":in.AssetID,"path":f.Path,"line":f.Line,"rule_id":f.RuleID,"confidence":f.Confidence,"evidence_sha256":f.EvidenceDigest,"rationale":f.Rationale,"input_sha256":summary.InputDigest})
-			id:=clean(f.RuleID+"-"+f.EvidenceDigest[:16])
+			id:=clean("repo-"+summary.InputDigest[:12]+"-"+f.RuleID+"-"+f.EvidenceDigest[:16])
 			title:=strings.TrimSpace(f.Title+" ("+f.Path+")")
 			_,err:=s.db.Exec(r.Context(),"INSERT INTO findings(id,project_id,title,status,evidence) VALUES($1,$2,$3,'potential',$4) ON CONFLICT(id) DO NOTHING",id,in.ProjectID,title,string(evidence))
 			if err!=nil{serverError(w,err);return};created++
