@@ -40,10 +40,12 @@ func VerifyGitHubAttestation(ctx context.Context, artifactPath string, policy At
 	if !info.Mode().IsRegular(){return VerifiedProvenance{},errors.New("adapter artifact must be a regular file")}
 	// gh verifies the Sigstore bundle, subject digest, GitHub OIDC identity,
 	// repository, workflow identity, and source ref. No shell is involved.
+	identity:="https://github.com/"+policy.SignerWorkflow+"@"+policy.SourceRef
 	cmd:=exec.CommandContext(ctx,"gh","attestation","verify",cleanPath,
 		"--repo",policy.Repository,
-		"--signer-workflow",policy.SignerWorkflow,
-		"--source-ref",policy.SourceRef)
+		"--cert-identity",identity,
+		"--cert-oidc-issuer","https://token.actions.githubusercontent.com",
+		"--deny-self-hosted-runners")
 	output,err:=cmd.CombinedOutput()
 	if err!=nil{return VerifiedProvenance{},fmt.Errorf("GitHub artifact attestation verification failed: %w: %s",err,strings.TrimSpace(string(output)))}
 	f,err:=os.Open(cleanPath);if err!=nil{return VerifiedProvenance{},fmt.Errorf("open adapter artifact: %w",err)}
