@@ -1,0 +1,63 @@
+name: Signed audit-chain checkpoint
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: sentinel-audit-anchor
+  cancel-in-progress: false
+
+jobs:
+  anchor:
+    runs-on: [self-hosted, linux, sentinel-backup]
+    timeout-minutes: 15
+    env:
+      API_URL: ${{ secrets.SENTINEL_AUDIT_API_URL }}
+      ADMIN_TOKEN: ${{ secrets.SENTINEL_AUDIT_ADMIN_TOKEN }}
+      AWS_REGION: ${{ vars.SENTINEL_BACKUP_AWS_REGION }}
+      BACKUP_BUCKET: ${{ vars.SENTINEL_BACKUP_BUCKET }}
+      SIGNING_KEY: ${{ secrets.SENTINEL_AUDIT_ED25519_PRIVATE_KEY }}
+    steps:
+      - name: Install signing and transfer tools
+        run: sudo apt-get update && sudo apt-get install -y curl jq openssl awscli
+      - name: Configure short-lived AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.SENTINEL_BACKUP_AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Fetch, sign, and externally anchor audit head
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$API_URL"
+          test -n "$ADMIN_TOKEN"
+          test -n "$SIGNING_KEY"
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          curl --fail --silent --show-error --max-time 10 \
+            -H "Authorization: Bearer $ADMIN_TOKEN" \
+            "$API_URL/api/v1/audit/head" > "$tmp/head.json"
+          sequence="$(jq -er '.sequence' "$tmp/head.json")"
+          hash="$(jq -er '.head_hash' "$tmp/head.json")"
+          test "${#hash}" -eq 64
+          printf '%s:%s\n' "$sequence" "$hash" > "$tmp/checkpoint.payload"
+          printf '%s' "$SIGNING_KEY" > "$tmp/private.pem"
+          openssl pkeyutl -sign -rawin -inkey "$tmp/private.pem" \
+            -in "$tmp/checkpoint.payload" -out "$tmp/signature.bin"
+          signature="$(base64 -w0 "$tmp/signature.bin")"
+          captured="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          jq -n --arg sequence "$sequence" --arg head_hash "$hash" \
+            --arg captured_at "$captured" --arg signature "$signature" \
+            '{sequence:($sequence|tonumber),head_hash:$head_hash,captured_at:$captured_at,algorithm:"Ed25519 over sequence:head_hash",signature_base64:$signature}' \
+            > "$tmp/checkpoint.json"
+          aws s3 cp "$tmp/checkpoint.json" \
+            "s3://$BACKUP_BUCKET/sentinel/audit-checkpoints/$sequence-$captured.json" \
+            --sse aws:kms
+          echo "Anchored audit sequence $sequence"
