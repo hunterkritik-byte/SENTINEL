@@ -11,8 +11,8 @@ import (
 
 func TestOpenAICompatibleClient(t *testing.T) {
 	server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-		if r.URL.Path!="/v1/chat/completions"{t.Fatalf("path=%s",r.URL.Path)}
-		if r.Header.Get("Authorization")!="Bearer test-key"{t.Fatal("missing bearer key")}
+		if r.URL.Path!="/v1/chat/completions"{t.Errorf("path=%s",r.URL.Path)}
+		if r.Header.Get("Authorization")!="Bearer test-key"{t.Errorf("missing bearer key")}
 		w.Header().Set("Content-Type","application/json")
 		_,_=w.Write([]byte(`{"choices":[{"message":{"content":"{\"summary\":\"ok\",\"observations\":[],\"limitations\":[]}"}}],"usage":{"prompt_tokens":12,"completion_tokens":8}}`))
 	}))
@@ -25,8 +25,8 @@ func TestOpenAICompatibleClient(t *testing.T) {
 }
 func TestAnthropicClient(t *testing.T) {
 	server:=httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
-		if r.Header.Get("x-api-key")!="test-key"{t.Fatal("missing Anthropic key")}
-		if r.Header.Get("anthropic-version")==""{t.Fatal("missing Anthropic version")}
+		if r.Header.Get("x-api-key")!="test-key"{t.Errorf("missing Anthropic key")}
+		if r.Header.Get("anthropic-version")==""{t.Errorf("missing Anthropic version")}
 		_,_=w.Write([]byte(`{"content":[{"type":"text","text":"{\"summary\":\"ok\",\"observations\":[],\"limitations\":[]}"}],"usage":{"input_tokens":9,"output_tokens":6}}`))
 	}))
 	defer server.Close()
