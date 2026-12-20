@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-const apiOrigin = process.env.SENTINEL_API_INTERNAL_URL ?? "http://sentinel-api:8080";
+const apiOrigin = process.env.SENTINEL_API_INTERNAL_URL ?? "http://127.0.0.1:8080";
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
