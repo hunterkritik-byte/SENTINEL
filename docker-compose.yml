@@ -5,10 +5,9 @@ services:
       POSTGRES_USER: sentinel
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-sentinel_local_password}
       POSTGRES_DB: sentinel
-    ports:
-      - "127.0.0.1:5432:5432"
     volumes:
       - sentinel-postgres:/var/lib/postgresql/data
+    networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U sentinel -d sentinel"]
       interval: 5s
@@ -29,6 +28,7 @@ services:
       SENTINEL_EVIDENCE_DIR: /var/lib/sentinel/evidence
     volumes:
       - sentinel-evidence:/var/lib/sentinel/evidence
+    networks: [backend]
     read_only: true
     tmpfs:
       - /tmp
@@ -50,6 +50,7 @@ services:
       SENTINEL_EVIDENCE_DIR: /var/lib/sentinel/evidence
     volumes:
       - sentinel-evidence:/var/lib/sentinel/evidence:ro
+    networks: [backend]
     read_only: true
     tmpfs:
       - /tmp
@@ -61,3 +62,7 @@ services:
 volumes:
   sentinel-postgres:
   sentinel-evidence:
+
+networks:
+  backend:
+    internal: true
