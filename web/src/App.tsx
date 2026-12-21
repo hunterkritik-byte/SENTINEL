@@ -18,6 +18,7 @@ type Event = {
   resource_key: string; occurred_at: string; received_at: string; evidence_id: string;
 };
 type Asset = { id: string; project_id: string; kind: string; value: string; authorization: string; created_at: string };
+type VerifiedPoC = { id:string; finding_id:string; status:"fixture_reproduced"|"not_reproduced"; fixture_name:string; fixture_sha256:string; created_at:string };
 type Page = "overview" | "detections" | "timeline" | "findings" | "surface";
 
 const fmt = (value?: string) => value ? new Date(value).toLocaleString() : "—";
@@ -133,7 +134,7 @@ export default function App() {
         {page==="overview" && <Overview projects={projects} findings={findings} detections={detections} events={events} setPage={setPage}/>}
         {page==="detections" && <Detections items={detections} />}
         {page==="timeline" && <Timeline items={filteredEvents} query={query} setQuery={setQuery}/>}
-        {page==="findings" && <Findings items={findings}/>}
+        {page==="findings" && <Findings items={findings.filter(f=>f.project_id===project)} token={token} projectId={project}/>}
         {page==="surface" && <SurfaceMapper assets={assets} project={projects.find(p=>p.id===project)} />}
         <footer className="page-footer"><span>© 2026 SENTINEL SECURITY INTELLIGENCE</span><span><span className="tiny-dot"/> All detection signals require human review</span></footer>
       </div>
@@ -203,8 +204,25 @@ function Detections({items}:{items:Detection[]}) {
 function Timeline({items,query,setQuery}:{items:Event[];query:string;setQuery:(v:string)=>void}) {
   return <section className="panel full-panel"><div className="panel-head"><div><span className="panel-kicker">EVENT STREAM</span><h3>Activity timeline</h3></div><span className="count-label">{items.length} events</span></div><div className="table-toolbar"><div className="search-box"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Filter actor, event, resource…"/></div><span className="muted-caption">Latest 100 · newest first</span></div>{items.length?<div className="table-wrap"><table><thead><tr><th>EVENT</th><th>ACTOR</th><th>RESOURCE</th><th>OBSERVED</th><th>EVIDENCE</th></tr></thead><tbody>{items.map(e=><tr key={e.id}><td><strong>{e.event_type}</strong><small className="sub-id">{short(e.id)}</small></td><td>{e.actor_key||"—"}</td><td>{e.resource_key||"—"}</td><td>{fmt(e.occurred_at)}</td><td>{e.evidence_id?<span className="status-pill good">Linked</span>:<span className="muted-caption">None</span>}</td></tr>)}</tbody></table></div>:<EmptyState title="No events match this view" detail="Ingest authorized, redacted telemetry or adjust your filter."/>}</section>;
 }
-function Findings({items}:{items:Finding[]}) {
-  return <section className="panel full-panel"><div className="panel-head"><div><span className="panel-kicker">SECURITY REGISTER</span><h3>Tracked findings</h3></div><span className="count-label">{items.length} total</span></div>{items.length?<div className="table-wrap"><table><thead><tr><th>FINDING</th><th>PROJECT</th><th>STATE</th><th>CREATED</th></tr></thead><tbody>{items.map(f=><tr key={f.id}><td><strong>{f.title}</strong><small className="sub-id">{f.id}</small></td><td>{f.project_id}</td><td><span className="status-pill info">{f.status}</span></td><td>{fmt(f.created_at)}</td></tr>)}</tbody></table></div>:<EmptyState title="No findings recorded" detail="Findings appear here after they are recorded through the SENTINEL API."/>}</section>;
+function Findings({items,token,projectId}:{items:Finding[];token:string;projectId:string}) {
+ const [selected,setSelected]=useState(""); const [fixtureName,setFixtureName]=useState("offline-fixture.txt");
+ const [fixture,setFixture]=useState(""); const [expected,setExpected]=useState(""); const [observed,setObserved]=useState("");
+ const [summary,setSummary]=useState("Controlled offline reproduction fixture"); const [reports,setReports]=useState<Record<string,VerifiedPoC[]>>({});
+ const [busy,setBusy]=useState(false); const [message,setMessage]=useState("");
+ useEffect(()=>{if(items.length&&!items.some(f=>f.id===selected))setSelected(items[0].id);},[items,selected]);
+ const load=useCallback(async()=>{if(!projectId)return;try{const pairs=await Promise.all(items.map(async f=>[f.id,await api<VerifiedPoC[]>(`/api/v1/findings/${encodeURIComponent(f.id)}/verified-poc?project_id=${encodeURIComponent(projectId)}`,token)] as const));setReports(Object.fromEntries(pairs));}catch(e){setMessage(e instanceof Error?e.message:"Unable to load verification reports.");}},[items,projectId,token]);
+ useEffect(()=>{void load();},[load]);
+ const run=async(e:FormEvent)=>{e.preventDefault();if(!selected)return;setBusy(true);setMessage("");try{const response=await fetch(`/api/v1/findings/${encodeURIComponent(selected)}/verified-poc?project_id=${encodeURIComponent(projectId)}`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({fixture_name:fixtureName,fixture,expected_marker:expected,observed_marker:observed,analysis_summary:summary})});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error??`Verification failed (${response.status})`);setMessage("Offline fixture check recorded. This does not establish live exploitability.");setFixture("");setExpected("");setObserved("");await load();}catch(e){setMessage(e instanceof Error?e.message:"Unable to verify fixture.");}finally{setBusy(false);}};
+ const current=items.find(f=>f.id===selected);
+ return <div className="poc-workspace"><section className="panel full-panel"><div className="panel-head"><div><span className="panel-kicker">SECURITY REGISTER</span><h3>Tracked findings</h3></div><span className="count-label">{items.length} total</span></div>{items.length?<div className="table-wrap"><table><thead><tr><th>FINDING</th><th>STATE</th><th>CREATED</th><th>FIXTURE CHECKS</th></tr></thead><tbody>{items.map(f=><tr key={f.id}><td><strong>{f.title}</strong><small className="sub-id">{f.id}</small></td><td><span className="status-pill info">{f.status}</span></td><td>{fmt(f.created_at)}</td><td>{(reports[f.id]??[]).length}</td></tr>)}</tbody></table></div>:<EmptyState title="No findings recorded" detail="Select a project with findings to review verification evidence."/>}</section>
+ <section className="panel poc-panel"><div className="panel-head"><div><span className="panel-kicker">OFFLINE EVIDENCE WORKBENCH</span><h3>Verified PoC fixture review</h3></div><span className="status-pill info">No code execution</span></div>
+ <div className="poc-warning"><ShieldCheck size={16}/><span>Only inert fixture text is checked. No submitted code is executed, no exploit payloads are generated, and no target is contacted. A fixture match is not proof of live exploitability.</span></div>
+ {items.length>0&&<form className="poc-form" onSubmit={e=>void run(e)}><label>Finding<select value={selected} onChange={e=>setSelected(e.target.value)}>{items.map(f=><option key={f.id} value={f.id}>{f.title} · {f.id}</option>)}</select></label>
+ <label>Fixture name<input value={fixtureName} onChange={e=>setFixtureName(e.target.value)} required maxLength={120}/></label>
+ <label>Offline fixture content<textarea value={fixture} onChange={e=>setFixture(e.target.value)} required maxLength={65536} rows={5} placeholder="Paste inert fixture text for marker verification."/></label>
+ <div className="poc-fields"><label>Expected marker<input value={expected} onChange={e=>setExpected(e.target.value)} required maxLength={256}/></label><label>Observed marker<input value={observed} onChange={e=>setObserved(e.target.value)} required maxLength={256}/></label></div>
+ <label>Analysis note<input value={summary} onChange={e=>setSummary(e.target.value)} maxLength={500}/></label><button className="primary-button" disabled={busy||!fixture.trim()||!expected.trim()||!observed.trim()}>{busy?"Checking fixture…":"Verify offline fixture"}</button></form>}
+ {message&&<div className="poc-message" role="status">{message}</div>}<div className="poc-history"><div className="panel-kicker">RECORDED EVIDENCE {current?"· "+current.id:""}</div>{(reports[selected]??[]).length?(reports[selected]??[]).map(r=><article className="poc-record" key={r.id}><div><strong>{r.fixture_name}</strong><small>{r.fixture_sha256}</small></div><span className={r.status==="fixture_reproduced"?"status-pill good":"status-pill info"}>{r.status==="fixture_reproduced"?"Fixture reproduced":"Not reproduced"}</span><time>{fmt(r.created_at)}</time></article>):<p className="muted-caption">No fixture verification reports recorded for this finding.</p>}</div></section></div>;
 }
 function EmptyState({title,detail}:{title:string;detail:string}) {
   return <div className="empty-state"><div className="empty-icon"><ShieldCheck size={21}/></div><strong>{title}</strong><p>{detail}</p></div>;
