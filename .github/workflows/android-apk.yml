@@ -59,11 +59,18 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --non-interactive --no-install
 
+      - name: Configure Android Gradle toolchain
+        run: |
+          # The runner already has the required JDK 17. Avoid resolving the optional
+          # Foojay auto-download settings plugin in the React Native included build.
+          sed -i '/foojay-resolver-convention/d' node_modules/@react-native/gradle-plugin/settings.gradle.kts
+          echo 'org.gradle.java.installations.auto-download=false' >> "$HOME/.gradle/gradle.properties"
+
       - name: Build debug APK
         run: |
           chmod +x android/gradlew
           cd android
-          ./gradlew --no-daemon --stacktrace assembleDebug
+          ./gradlew --no-daemon --refresh-dependencies --stacktrace assembleDebug
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
