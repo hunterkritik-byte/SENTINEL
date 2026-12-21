@@ -15,11 +15,21 @@ func TestGenerateVerifiedPoCConfirmsMatchingOfflineFixture(t *testing.T) {
 		ObservedMarker: "unsafe deserialization path",
 		AnalysisSummary: "A controlled fixture contains the expected diagnostic marker.",
 	}, now)
-	if err != nil { t.Fatal(err) }
-	if poc.Status != "fixture_reproduced" { t.Fatalf("status = %q", poc.Status) }
-	if !strings.Contains(poc.Report, "MATCHED") { t.Fatal("confirmed report missing") }
-	if poc.FixtureSHA256 == "" || !strings.HasPrefix(poc.ID, "vpoc-") { t.Fatal("stable fixture identity missing") }
-	if !poc.ReproducedAt.Equal(now.UTC()) { t.Fatal("timestamp must be UTC") }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if poc.Status != "fixture_reproduced" {
+		t.Fatalf("status = %q", poc.Status)
+	}
+	if !strings.Contains(poc.Report, "MATCHED") {
+		t.Fatal("matched report missing")
+	}
+	if poc.FixtureSHA256 == "" || !strings.HasPrefix(poc.ID, "vpoc-") {
+		t.Fatal("stable fixture identity missing")
+	}
+	if !poc.ReproducedAt.Equal(now.UTC()) {
+		t.Fatal("timestamp must be UTC")
+	}
 }
 
 func TestGenerateVerifiedPoCDoesNotConfirmMismatch(t *testing.T) {
@@ -28,17 +38,27 @@ func TestGenerateVerifiedPoCDoesNotConfirmMismatch(t *testing.T) {
 		Fixture: []byte("observed: safe"),
 		ExpectedMarker: "vulnerable", ObservedMarker: "safe",
 	}, time.Now())
-	if err != nil { t.Fatal(err) }
-	if poc.Status != "not_reproduced" { t.Fatalf("status = %q", poc.Status) }
-	if strings.Contains(poc.Report, "CONFIRMED") { t.Fatal("must not claim confirmation") }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if poc.Status != "not_reproduced" {
+		t.Fatalf("status = %q", poc.Status)
+	}
+	if strings.Contains(poc.Report, "MATCHED") {
+		t.Fatal("mismatched fixture must not claim a match")
+	}
 }
 
 func TestGenerateVerifiedPoCRejectsMissingAndOversizedInput(t *testing.T) {
 	_, err := generateVerifiedPoC(ReproductionInput{}, time.Now())
-	if err == nil { t.Fatal("expected missing-input error") }
+	if err == nil {
+		t.Fatal("expected missing-input error")
+	}
 	_, err = generateVerifiedPoC(ReproductionInput{
 		FindingID: "f", FixtureName: "large", Fixture: make([]byte, (1<<20)+1),
 		ExpectedMarker: "x", ObservedMarker: "x",
 	}, time.Now())
-	if err == nil { t.Fatal("expected fixture-size error") }
+	if err == nil {
+		t.Fatal("expected fixture-size error")
+	}
 }
