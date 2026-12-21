@@ -44,6 +44,9 @@ func generateVerifiedPoC(in ReproductionInput, now time.Time) (VerifiedPoC, erro
 	in.ExpectedMarker = strings.TrimSpace(in.ExpectedMarker)
 	in.ObservedMarker = strings.TrimSpace(in.ObservedMarker)
 	in.AnalysisSummary = strings.TrimSpace(in.AnalysisSummary)
+	if in.AnalysisSummary == "" {
+		in.AnalysisSummary = "No additional analysis supplied."
+	}
 	if in.FindingID == "" || in.FixtureName == "" || len(in.Fixture) == 0 || in.ExpectedMarker == "" || in.ObservedMarker == "" {
 		return VerifiedPoC{}, errors.New("finding_id, fixture_name, fixture, expected_marker and observed_marker are required")
 	}
@@ -60,9 +63,6 @@ func generateVerifiedPoC(in ReproductionInput, now time.Time) (VerifiedPoC, erro
 		status = "reproduced"
 		verification = "Confirmed against the supplied offline fixture: expected and observed markers match, and the marker is present in the fixture."
 		report = fmt.Sprintf("## Reproduction result: CONFIRMED\n\n- Finding: %s\n- Fixture: %s\n- Fixture SHA-256: %s\n- Expected marker: %q\n- Observed marker: %q\n\n### Reproduction method\nThe verifier checked the captured fixture offline. It did not execute untrusted code, send network requests, or modify a target.\n\n### Analysis\n%s\n\n### Scope\nThis confirms only the behavior represented by this fixture; it does not establish exploitability or impact on a live system.", in.FindingID, in.FixtureName, digest, in.ExpectedMarker, in.ObservedMarker, in.AnalysisSummary)
-	}
-	if in.AnalysisSummary == "" {
-		in.AnalysisSummary = "No additional analysis supplied."
 	}
 	return VerifiedPoC{
 		ID: "vpoc-" + digest[:16], FindingID: in.FindingID, Status: status,
