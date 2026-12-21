@@ -16,7 +16,7 @@ func TestGenerateVerifiedPoCConfirmsMatchingOfflineFixture(t *testing.T) {
 		AnalysisSummary: "A controlled fixture contains the expected diagnostic marker.",
 	}, now)
 	if err != nil { t.Fatal(err) }
-	if poc.Status != "reproduced" { t.Fatalf("status = %q", poc.Status) }
+	if poc.Status != "fixture_reproduced" { t.Fatalf("status = %q", poc.Status) }
 	if !strings.Contains(poc.Report, "CONFIRMED") { t.Fatal("confirmed report missing") }
 	if poc.FixtureSHA256 == "" || !strings.HasPrefix(poc.ID, "vpoc-") { t.Fatal("stable fixture identity missing") }
 	if !poc.ReproducedAt.Equal(now.UTC()) { t.Fatal("timestamp must be UTC") }
