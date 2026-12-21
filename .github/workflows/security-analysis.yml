@@ -61,7 +61,9 @@ jobs:
           "$(go env GOPATH)/bin/osv-scanner" scan source -r .
       - name: Go vulnerability reachability analysis
         run: |
-          go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          # Use the current govulncheck release: older x/tools versions can panic
+          # while building SSA for code using newer Go syntax/toolchains.
+          go install golang.org/x/vuln/cmd/govulncheck@latest
           "$(go env GOPATH)/bin/govulncheck" ./...
 
   sast:
