@@ -1,0 +1,88 @@
+name: Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, feat/surface-mapper-graph]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build standalone Android release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Align Expo SDK packages
+        run: npx expo install --fix
+
+      - name: Type-check native app
+        run: npm run typecheck
+
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --non-interactive --no-install
+
+      - name: Configure Android Gradle toolchain
+        run: |
+          # The runner already has the required JDK 17. Avoid resolving the optional
+          # Foojay auto-download settings plugin in the React Native included build.
+          sed -i '/foojay-resolver-convention/d' node_modules/@react-native/gradle-plugin/settings.gradle.kts
+          mkdir -p "$HOME/.gradle"
+          echo 'org.gradle.java.installations.auto-download=false' >> "$HOME/.gradle/gradle.properties"
+
+      - name: Build standalone release APK (bundles JavaScript)
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew --no-daemon --refresh-dependencies --stacktrace assembleRelease
+
+      - name: Verify embedded React Native bundle
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          test -s "$APK"
+          unzip -l "$APK" | grep -F 'assets/index.android.bundle'
+
+      - name: Upload standalone APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentinel-android-standalone-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
