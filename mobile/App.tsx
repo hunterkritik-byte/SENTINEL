@@ -22,11 +22,18 @@ export default function App(){
   const handled=useRef<string>("");
   const redirectUri=AuthSession.makeRedirectUri({scheme:"sentinel",path:"oauthredirect"});
   const discovery=AuthSession.useAutoDiscovery(issuer.trim());
-  const [request,response,promptAsync]=AuthSession.useAuthRequest(challenge?{
-    clientId:clientId.trim(),redirectUri,responseType:AuthSession.ResponseType.Code,
-    usePKCE:true,scopes:["openid","profile","email"],state:challenge.state,
-    extraParams:{nonce:challenge.nonce}
-  }:null,discovery);
+  // Expo's hook requires a concrete config. The placeholder values are never
+  // used to start authorization; the UI enables promptAsync only after the
+  // server has supplied a state/nonce challenge.
+  const [request,response,promptAsync]=AuthSession.useAuthRequest({
+    clientId:clientId.trim()||"pending",
+    redirectUri,
+    responseType:AuthSession.ResponseType.Code,
+    usePKCE:true,
+    scopes:["openid","profile","email"],
+    state:challenge?.state??"pending",
+    extraParams:{nonce:challenge?.nonce??"pending"}
+  },discovery);
 
   useEffect(()=>{void(async()=>{
     const [base,savedIssuer,savedClient,savedToken]=await Promise.all([
