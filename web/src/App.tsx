@@ -151,7 +151,6 @@ function pageTitle(page:Page){return ({overview:"Overview",detections:"Detection
 function pageDescription(page:Page){return ({overview:"Your security posture, distilled into one clear view.",detections:"Understand unusual behavior with explainable, evidence-linked signals.",timeline:"Follow the sequence of activity across authorized assets.",findings:"Review tracked security findings and their current validation state.",surface:"Explore the authorized assets registered to this project and their relationships."})[page];}
 
 function Overview({projects,findings,detections,events,setPage}:{projects:Project[];findings:Finding[];detections:Detection[];events:Event[];setPage:(p:Page)=>void}) {
-  const needsReview=detections.filter(d=>d.status==="needs_review").length;
   const latest=[...detections].sort((a,b)=>new Date(b.last_seen).getTime()-new Date(a.last_seen).getTime()).slice(0,4);
   return <>
     <div className="welcome-banner"><div className="welcome-orb"><Sparkles size={25}/></div><div><span className="welcome-kicker">YOUR INVESTIGATION SPACE</span><h3>Clarity over noise.</h3><p>Correlate behavior, trace evidence, and make better security decisions.</p></div><div className="welcome-meta"><span>ENGINE STATUS</span><strong><span className="pulse"/> ADVISORY MODE</strong><small>Human review required</small></div></div>
