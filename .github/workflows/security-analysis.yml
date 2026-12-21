@@ -26,8 +26,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Resolve Go module checksums
-        run: go mod download
+      - name: Resolve Go modules and generate complete checksums
+        run: |
+          go mod tidy
+          go mod download
       - name: Generate npm lockfiles for all workspaces
         shell: bash
         run: |
