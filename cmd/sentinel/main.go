@@ -69,6 +69,8 @@ func newHandler(s *Store)http.Handler{
  mux.HandleFunc("POST /api/v1/validation-reviews/{id}/review",validationReviewHandler(s))
  mux.HandleFunc("POST /api/v1/finding-assessments",assessmentHandler(s))
  mux.HandleFunc("GET /api/v1/findings/{id}/artifacts",reproductionArtifactHandler(s))
+	mux.HandleFunc("GET /api/v1/findings/{id}/verified-poc",verifiedPoCHandler(s))
+	mux.HandleFunc("POST /api/v1/findings/{id}/verified-poc",verifiedPoCHandler(s))
  mux.HandleFunc("POST /api/v1/findings/{id}/artifacts",reproductionArtifactHandler(s))
  mux.HandleFunc("GET /api/v1/artifacts/{id}",reproductionArtifactGetHandler(s))
  mux.HandleFunc("GET /api/v1/keys",providerKeyHandler(s))
