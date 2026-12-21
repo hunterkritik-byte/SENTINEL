@@ -75,6 +75,8 @@ export default function App() {
 
   useEffect(() => { if (token) void refresh(token); }, [token, refresh]);
 
+  const projectFindings = useMemo(() => findings.filter(f=>f.project_id===project), [findings,project]);
+
   const filteredEvents = useMemo(() => events.filter(e =>
     [e.id, e.event_type, e.actor_key, e.resource_key, e.source].join(" ").toLowerCase().includes(query.toLowerCase())
   ), [events, query]);
@@ -134,7 +136,7 @@ export default function App() {
         {page==="overview" && <Overview projects={projects} findings={findings} detections={detections} events={events} setPage={setPage}/>}
         {page==="detections" && <Detections items={detections} />}
         {page==="timeline" && <Timeline items={filteredEvents} query={query} setQuery={setQuery}/>}
-        {page==="findings" && <Findings items={findings.filter(f=>f.project_id===project)} token={token} projectId={project}/>}
+        {page==="findings" && <Findings items={projectFindings} token={token} projectId={project}/>}
         {page==="surface" && <SurfaceMapper assets={assets} project={projects.find(p=>p.id===project)} />}
         <footer className="page-footer"><span>© 2026 SENTINEL SECURITY INTELLIGENCE</span><span><span className="tiny-dot"/> All detection signals require human review</span></footer>
       </div>
