@@ -26,6 +26,13 @@ func TestAPIWithPostgres(t *testing.T){
  unauth:=httptest.NewRecorder(); h.ServeHTTP(unauth,httptest.NewRequest(http.MethodGet,"/api/v1/projects",nil)); if unauth.Code!=http.StatusUnauthorized { t.Fatalf("unauthenticated request=%d",unauth.Code) }
  viewerReq:=httptest.NewRequest(http.MethodPost,"/api/v1/projects",strings.NewReader(`{"id":"blocked","name":"Blocked","owner":"viewer"}`)); viewerReq.Header.Set("Authorization","Bearer sentinel-test-viewer-token"); viewerRec:=httptest.NewRecorder(); h.ServeHTTP(viewerRec,viewerReq); if viewerRec.Code!=http.StatusForbidden { t.Fatalf("viewer write=%d",viewerRec.Code) }
  rec:=apiRequest(t,h,http.MethodGet,"/healthz","");if rec.Code!=http.StatusOK{t.Fatalf("health=%d",rec.Code)}
+ diag:=apiRequest(t,h,http.MethodGet,"/api/v1/system/diagnostics","")
+ if diag.Code!=http.StatusOK{t.Fatalf("diagnostics=%d %s",diag.Code,diag.Body)}
+ var health systemDiagnostics
+ if err=json.Unmarshal(diag.Body.Bytes(),&health);err!=nil{t.Fatal(err)}
+ if health.Status!="ok"||health.Database!="connected"||health.Service!="sentinel-api"||health.GoVersion==""{t.Fatalf("unexpected diagnostics: %+v",health)}
+ if health.PoolTotal<1||health.UptimeSecs<0{t.Fatalf("invalid pool/uptime metrics: %+v",health)}
+
  rec=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Research","owner":"team"}`);if rec.Code!=http.StatusCreated{t.Fatalf("project create=%d %s",rec.Code,rec.Body)}
  var p Project;if err=json.Unmarshal(rec.Body.Bytes(),&p);err!=nil{t.Fatal(err)};if p.ID!="p1"||p.CreatedAt.IsZero(){t.Fatalf("unexpected project: %+v",p)}
  if got:=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p1","name":"Duplicate","owner":"team"}`).Code;got!=http.StatusConflict{t.Fatalf("duplicate project=%d",got)}
