@@ -2,6 +2,8 @@ package main
 
 import (
  "context"
+ "crypto/rand"
+ "encoding/hex"
  "embed"
  "encoding/json"
  "errors"
@@ -155,4 +157,19 @@ func serverError(w http.ResponseWriter,err error){log.Printf("request failed: %v
 func clean(v string)string{return strings.TrimSpace(v)}
 func decode(w http.ResponseWriter,r *http.Request,v any)bool{defer r.Body.Close();r.Body=http.MaxBytesReader(w,r.Body,1<<20);d:=json.NewDecoder(r.Body);d.DisallowUnknownFields();if err:=d.Decode(v);err!=nil{write(w,http.StatusBadRequest,map[string]string{"error":"invalid JSON: "+err.Error()});return false};var extra any;if err:=d.Decode(&extra);err!=io.EOF{write(w,http.StatusBadRequest,map[string]string{"error":"invalid JSON: request must contain one JSON value"});return false};return true}
 func write(w http.ResponseWriter,status int,v any){w.Header().Set("Content-Type","application/json");w.WriteHeader(status);_=json.NewEncoder(w).Encode(v)}
-func withHeaders(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){w.Header().Set("X-Content-Type-Options","nosniff");w.Header().Set("Cache-Control","no-store");next.ServeHTTP(w,r)})}
+func withHeaders(next http.Handler)http.Handler {
+ return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request) {
+  requestID:=strings.TrimSpace(r.Header.Get("X-Request-ID"))
+  if requestID=="" || len(requestID)>128 || strings.ContainsAny(requestID,"\\r\\n") {
+   var raw [16]byte
+   if _,err:=rand.Read(raw[:]);err!=nil { requestID="sentinel-request" } else { requestID=hex.EncodeToString(raw[:]) }
+  }
+  w.Header().Set("X-Request-ID",requestID)
+  w.Header().Set("X-Content-Type-Options","nosniff")
+  w.Header().Set("X-Frame-Options","DENY")
+  w.Header().Set("Referrer-Policy","no-referrer")
+  w.Header().Set("Permissions-Policy","camera=(), microphone=(), geolocation=()")
+  w.Header().Set("Cache-Control","no-store")
+  next.ServeHTTP(w,r)
+ })
+}
