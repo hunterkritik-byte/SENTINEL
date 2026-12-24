@@ -56,6 +56,7 @@ func newHandler(s *Store)http.Handler{
  mux.HandleFunc("GET /auth/oidc/callback", oidcCallbackHandler(s))
  mux.HandleFunc("POST /auth/logout", oidcLogoutHandler(s))
  mux.HandleFunc("/scim/v2/", scimHandler(s))
+ mux.HandleFunc("GET /api/v1/system/diagnostics", systemDiagnosticsHandler(s))
  mux.HandleFunc("GET /healthz",func(w http.ResponseWriter,r *http.Request){if err:=s.db.Ping(r.Context());err!=nil{write(w,http.StatusServiceUnavailable,map[string]string{"status":"unavailable"});return};write(w,http.StatusOK,map[string]string{"status":"ok","service":"sentinel-api"})})
  mux.HandleFunc("GET /api/v1/session",func(w http.ResponseWriter,r *http.Request){ p:=principalFromContext(r.Context()); write(w,http.StatusOK,map[string]any{"subject":p.Subject,"role":string(p.Role),"organization_id":p.OrganizationID,"mfa_verified":p.MFAVerified}) })
  mux.HandleFunc("GET /api/v1/audit/head",auditHeadHandler(s))
