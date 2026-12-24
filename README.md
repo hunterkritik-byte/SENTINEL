@@ -3,7 +3,7 @@
 
 **Discover. Validate. Secure. Report.**
 
-[![M8ven Score](https://m8ven.ai/badge/mcp/hunterkritik-byte-sentinel-jsg6kd?v=2052924fa0e4d4b2fe56104139b8ab0d)](https://m8ven.ai/mcp/hunterkritik-byte-sentinel-jsg6kd?s=readme)
+[![M8ven Verified](https://m8ven.ai/badge/mcp/hunterkritik-byte/sentinel?variant=verified)](https://m8ven.ai/mcp/hunterkritik-byte/sentinel?s=readme)
 
 SENTINEL is an AI-assisted security research platform being developed for authorized enterprise security assessments. It aims to connect asset intelligence, code and configuration analysis, evidence management, safe validation, remediation guidance, and responsible disclosure in one auditable workflow.
 
