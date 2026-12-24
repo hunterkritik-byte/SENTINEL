@@ -47,3 +47,24 @@ func TestAPIWithPostgres(t *testing.T){
  if got:=apiRequest(t,h,http.MethodPost,"/api/v1/projects",`{"id":"p2","name":"x","owner":"y","unknown":true}`).Code;got!=http.StatusBadRequest{t.Fatalf("unknown field=%d",got)}
  if got:=apiRequest(t,h,http.MethodPost,"/api/v1/findings",`{"id":"f2","project_id":"absent","title":"x","evidence":"x"}`).Code;got!=http.StatusNotFound{t.Fatalf("missing project FK=%d",got)}
 }
+
+
+func TestSecurityResponseHeadersAndRequestID(t *testing.T) {
+ h:=withHeaders(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){w.WriteHeader(http.StatusNoContent)}))
+ req:=httptest.NewRequest(http.MethodGet,"/healthz",nil)
+ rec:=httptest.NewRecorder();h.ServeHTTP(rec,req)
+ for key,want:=range map[string]string{
+  "X-Content-Type-Options":"nosniff",
+  "X-Frame-Options":"DENY",
+  "Referrer-Policy":"no-referrer",
+  "Permissions-Policy":"camera=(), microphone=(), geolocation=()",
+  "Cache-Control":"no-store",
+ } { if got:=rec.Header().Get(key);got!=want {t.Errorf("%s=%q want %q",key,got,want)} }
+ if got:=rec.Header().Get("X-Request-ID");len(got)!=32 {t.Errorf("generated request id length=%d, want 32",len(got))}
+ req=httptest.NewRequest(http.MethodGet,"/healthz",nil);req.Header.Set("X-Request-ID","client-trace-123")
+ rec=httptest.NewRecorder();h.ServeHTTP(rec,req)
+ if got:=rec.Header().Get("X-Request-ID");got!="client-trace-123" {t.Errorf("request id=%q",got)}
+ req=httptest.NewRequest(http.MethodGet,"/healthz",nil);req.Header.Set("X-Request-ID","bad\\r\\nid")
+ rec=httptest.NewRecorder();h.ServeHTTP(rec,req)
+ if got:=rec.Header().Get("X-Request-ID");got=="bad\\r\\nid" || got=="" {t.Errorf("unsafe request id was not replaced: %q",got)}
+}
