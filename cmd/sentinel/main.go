@@ -107,6 +107,7 @@ func newHandler(s *Store)http.Handler{
   if isUnique(err){write(w,http.StatusConflict,map[string]string{"error":"project id already exists"});return};if err!=nil{serverError(w,err);return}; principal:=principalFromContext(r.Context());if principal.OrganizationID!=""{if _,err=s.db.Exec(r.Context(),"INSERT INTO project_organizations(project_id,organization_id) VALUES($1,$2)",p.ID,principal.OrganizationID);err!=nil{_,_=s.db.Exec(r.Context(),"DELETE FROM projects WHERE id=$1",p.ID);serverError(w,err);return};if _,err=s.db.Exec(r.Context(),"INSERT INTO project_user_memberships(project_id,subject,role,status) VALUES($1,$2,'project_admin','active')",p.ID,principal.Subject);err!=nil{_,_=s.db.Exec(r.Context(),"DELETE FROM projects WHERE id=$1",p.ID);serverError(w,err);return}};write(w,http.StatusCreated,p)
  })
  mux.HandleFunc("GET /api/v1/projects/{project}/posture", projectPostureHandler(s))
+ mux.HandleFunc("GET /api/v1/projects/{project}/authorization-preflight", authorizationPreflightHandler(s))
  mux.HandleFunc("GET /api/v1/projects/{project}/surface-graph", surfaceGraphHandler(s))
  mux.HandleFunc("GET /api/v1/assets",func(w http.ResponseWriter,r *http.Request){
   rows,err:=s.db.Query(r.Context(),"SELECT id,project_id,kind,value,\"authorization\",created_at FROM assets WHERE ($1='' OR project_id=$1) ORDER BY created_at,id",r.URL.Query().Get("project_id"));if err!=nil{serverError(w,err);return};defer rows.Close()
