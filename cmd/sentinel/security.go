@@ -160,7 +160,7 @@ func requestProjectID(r *http.Request,s *Store)(string,error) {
 	path:=r.URL.Path
 	var resourceID,query string
 	switch {
-	case strings.HasPrefix(path,"/api/v1/projects/") && (strings.Contains(path,"/members") || strings.Contains(path,"/asset-scope") || strings.Contains(path,"/emergency-stop") || strings.HasSuffix(path,"/posture")):
+	case strings.HasPrefix(path,"/api/v1/projects/") && (strings.Contains(path,"/members") || strings.Contains(path,"/asset-scope") || strings.Contains(path,"/emergency-stop") || strings.HasSuffix(path,"/posture") || strings.HasSuffix(path,"/authorization-preflight")):
 		resourceID=strings.TrimPrefix(path,"/api/v1/projects/");resourceID=strings.Split(resourceID,"/")[0];query="SELECT id FROM projects WHERE id=$1"
 	case strings.HasPrefix(path,"/api/v1/findings/") && strings.HasSuffix(path,"/artifacts"):
 		resourceID=strings.TrimSuffix(strings.TrimPrefix(path,"/api/v1/findings/"),"/artifacts");query="SELECT project_id FROM findings WHERE id=$1"
