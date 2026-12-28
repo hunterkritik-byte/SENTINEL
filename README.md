@@ -32,17 +32,17 @@ These are prototype capabilities, not a claim that SENTINEL performs autonomous 
 
 The intended controlled workflow is:
 
-~~~mermaid
-flowchart TD
-    A[Create a project] --> B[Register an authorized asset]
-    B --> C[Add supplied events or findings]
-    C --> D[Review timeline and explainable detections]
-    D --> E[Attach approved evidence]
-    E --> F[Integrity check and AI-assisted review]
-    F --> G[Human reviews severity and remediation]
-    G --> H[Prepare report or disclosure draft]
-    H --> I[Human approval before any external action]
-~~~
+```mermaid
+graph TD
+  A["Create a project"] --> B["Register an authorized asset"]
+  B --> C["Add supplied events or findings"]
+  C --> D["Review timeline and detections"]
+  D --> E["Attach approved evidence"]
+  E --> F["Check integrity and review evidence"]
+  F --> G["Human reviews severity and remediation"]
+  G --> H["Prepare report or disclosure draft"]
+  H --> I["Human approval before external action"]
+```
 
 ### Practical use cases
 
