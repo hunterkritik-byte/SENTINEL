@@ -9,6 +9,75 @@ SENTINEL is an AI-assisted security research platform being developed for author
 
 > **Status: Early development / controlled local prototype.** The repository includes PostgreSQL-backed project, asset and finding APIs; a web dashboard; a policy-only agent endpoint; an approval-gated evidence upload flow; an isolated metadata worker for evidence integrity checks; a CLI; Windows scripts; CI; and release packaging. It is not a production-ready scanner or penetration-testing framework.
 
+
+## SENTINEL at a glance
+
+SENTINEL brings authorized security work into one traceable workflow. It is designed to help teams organize assets, review evidence, understand defensive telemetry, and prepare remediation and disclosure records without treating AI output as proof.
+
+### Key capabilities in the current prototype
+
+| Capability | What it helps with |
+|---|---|
+| Project and asset registry | Keep authorized projects and asset references organized |
+| Findings and lifecycle records | Track potential, reproduced, and validated findings |
+| Event timelines and detections | Correlate supplied telemetry with explainable rules and baselines |
+| Evidence integrity | Record evidence metadata and verify SHA-256 integrity |
+| AI-assisted evidence review | Produce bounded, structured advisory analysis through configured providers |
+| Reports and disclosure drafts | Prepare reviewable records; external disclosure sending is not enabled |
+| Audit and integrations | Inspect audit records and use the fixed-scope, read-only MCP interface |
+
+These are prototype capabilities, not a claim that SENTINEL performs autonomous vulnerability discovery or production penetration testing.
+
+### Short visual walkthrough
+
+The intended controlled workflow is:
+
+~~~mermaid
+flowchart TD
+    A[Create a project] --> B[Register an authorized asset]
+    B --> C[Add supplied events or findings]
+    C --> D[Review timeline and explainable detections]
+    D --> E[Attach approved evidence]
+    E --> F[Integrity check and AI-assisted review]
+    F --> G[Human reviews severity and remediation]
+    G --> H[Prepare report or disclosure draft]
+    H --> I[Human approval before any external action]
+~~~
+
+### Practical use cases
+
+- **Product security triage:** organize reported issues, evidence, and remediation notes for an owned application.
+- **Defensive telemetry review:** inspect redacted events, compare them with configured baselines, and review explainable correlations.
+- **Secure development reviews:** organize dependency, code-review, and configuration findings supplied by existing tools.
+- **Responsible disclosure preparation:** create a structured report draft and route it for human review.
+- **Security research administration:** maintain project scope references, evidence integrity metadata, and an auditable investigation timeline.
+
+Use SENTINEL only for assets and environments where you have explicit authorization. The prototype does not independently verify the underlying authorization document or initiate scans.
+
+### Install and run locally
+
+**Requirements:** Git, Docker Engine, and Docker Compose. Go 1.23+ and Node.js 22+ are needed for component-level development.
+
+~~~bash
+git clone https://github.com/hunterkritik-byte/SENTINEL.git
+cd SENTINEL
+cp .env.example .env
+~~~
+
+Edit `.env` and set different strong random values for `POSTGRES_PASSWORD`, `SENTINEL_ADMIN_TOKEN`, `SENTINEL_ANALYST_TOKEN`, `SENTINEL_VIEWER_TOKEN`, and `SENTINEL_APPROVAL_TOKEN`. Then start the local stack:
+
+~~~bash
+docker compose up --build
+~~~
+
+Open the dashboards:
+- Vite dashboard: `http://127.0.0.1:3000`
+- Next.js dashboard: `http://127.0.0.1:3001`
+- API health: `http://127.0.0.1:8080/healthz`
+
+Stop the stack with `docker compose down`. Keep the prototype bound to local development; do not expose it publicly or use it for real enterprise assessments until the documented authentication, authorization, tenant-isolation, and operational gaps are closed.
+
+
 ## Contents
 - [Vision](#vision)
 - [Principles](#principles)
